@@ -1,5 +1,5 @@
-# XWRT workflow v27 - inputs: device, source_repo, source_branch, source_commit, payload_b64
-# v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
+# XWRT workflow v28 - inputs: device, source_repo, source_branch, source_commit, payload_b64
+# v28: amule intl fix in diy-part2 (modern gettext autopoint creates no intl/, build #3); v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
 #     workspace symlink openwrt -> /mnt/workdir/openwrt so all later
 #     relative paths keep working; swapoff before deleting /swapfile;
 #     stupidloud/cachewrtbuild toolchain cache (mixkey incl. source_commit,
