@@ -1,5 +1,5 @@
-# XWRT workflow v24 - inputs: device, source_repo, source_branch, source_commit, payload_b64
-# v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
+# XWRT workflow v26 - inputs: device, source_repo, source_branch, source_commit, payload_b64
+# v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
 #     workspace symlink openwrt -> /mnt/workdir/openwrt so all later
 #     relative paths keep working; swapoff before deleting /swapfile;
 #     stupidloud/cachewrtbuild toolchain cache (mixkey incl. source_commit,
@@ -219,22 +219,22 @@ jobs:
       - name: Run diy-part1.sh and update feeds
         run: |
           cd openwrt
-          mkdir -p ../build-logs
+          mkdir -p $GITHUB_WORKSPACE/build-logs
           set -o pipefail
           {
-            bash ../build/diy-part1.sh && ./scripts/feeds update -a &&
+            bash $GITHUB_WORKSPACE/build/diy-part1.sh && ./scripts/feeds update -a &&
             # 克隆仓与 feeds 同名包去重 (只在选中对应插件时删 feeds 版, 留 package/ 配对版)
-            if grep -q '^CONFIG_PACKAGE_luci-app-mosdns=y' ../build/config.fragment; then rm -rf feeds/luci/applications/luci-app-mosdns feeds/packages/net/mosdns feeds/packages/net/v2ray-geodata; fi
-            if grep -q '^CONFIG_PACKAGE_luci-app-alist=y' ../build/config.fragment; then rm -rf feeds/luci/applications/luci-app-alist feeds/packages/net/alist; fi
-            if grep -q '^CONFIG_PACKAGE_luci-app-oaf=y' ../build/config.fragment; then rm -rf feeds/packages/net/open-app-filter; fi
-            if grep -q '^CONFIG_PACKAGE_luci-app-easytier=y' ../build/config.fragment; then rm -rf feeds/packages/net/easytier; fi
-            if grep -q '^CONFIG_PACKAGE_luci-app-cupsd=y' ../build/config.fragment; then rm -rf feeds/packages/net/cups feeds/packages/utils/cups feeds/packages/libs/libcups; fi
+            if grep -q '^CONFIG_PACKAGE_luci-app-mosdns=y' $GITHUB_WORKSPACE/build/config.fragment; then rm -rf feeds/luci/applications/luci-app-mosdns feeds/packages/net/mosdns feeds/packages/net/v2ray-geodata; fi
+            if grep -q '^CONFIG_PACKAGE_luci-app-alist=y' $GITHUB_WORKSPACE/build/config.fragment; then rm -rf feeds/luci/applications/luci-app-alist feeds/packages/net/alist; fi
+            if grep -q '^CONFIG_PACKAGE_luci-app-oaf=y' $GITHUB_WORKSPACE/build/config.fragment; then rm -rf feeds/packages/net/open-app-filter; fi
+            if grep -q '^CONFIG_PACKAGE_luci-app-easytier=y' $GITHUB_WORKSPACE/build/config.fragment; then rm -rf feeds/packages/net/easytier; fi
+            if grep -q '^CONFIG_PACKAGE_luci-app-cupsd=y' $GITHUB_WORKSPACE/build/config.fragment; then rm -rf feeds/packages/net/cups feeds/packages/utils/cups feeds/packages/libs/libcups; fi
             # netspeedtest 依赖 python3-pkg-resources 在 Lean packages feed 已改名 python3-setuptools (实查 coolsnowwolf/packages lang/python/python-setuptools/Makefile 的 Package 名), 克隆/feed 两处都替换
-            if grep -q '^CONFIG_PACKAGE_luci-app-netspeedtest=y' ../build/config.fragment; then for f in package/netspeedtest/luci-app-netspeedtest/Makefile feeds/netspeedtest/luci-app-netspeedtest/Makefile; do [ -f "$f" ] && sed -i 's/python3-pkg-resources/python3-setuptools/g' "$f"; done; fi
+            if grep -q '^CONFIG_PACKAGE_luci-app-netspeedtest=y' $GITHUB_WORKSPACE/build/config.fragment; then for f in package/netspeedtest/luci-app-netspeedtest/Makefile feeds/netspeedtest/luci-app-netspeedtest/Makefile; do [ -f "$f" ] && sed -i 's/python3-pkg-resources/python3-setuptools/g' "$f"; done; fi
             # eqos 在 coolsnowwolf/luci openwrt-25.12 的 LUCI_DEPENDS 含 +kmod-qca-nss-drv-qdisc +kmod-qca-nss-drv-igs (高通 NSS 专属, x86 无此 kmod, run16 defconfig 后 luci-app-eqos 被静默丢弃); 剥掉 NSS 依赖, tc+kmod-sched-core+kmod-ifb 在 x86 可用
-            if grep -q '^CONFIG_PACKAGE_luci-app-eqos=y' ../build/config.fragment; then for f in feeds/luci/applications/luci-app-eqos/Makefile package/feeds/luci/luci-app-eqos/Makefile; do [ -f "$f" ] && sed -i 's/ +kmod-qca-nss-drv-qdisc//g; s/ +kmod-qca-nss-drv-igs//g' "$f"; done; echo 'eqos: stripped qca-nss deps for x86'; fi
+            if grep -q '^CONFIG_PACKAGE_luci-app-eqos=y' $GITHUB_WORKSPACE/build/config.fragment; then for f in feeds/luci/applications/luci-app-eqos/Makefile package/feeds/luci/luci-app-eqos/Makefile; do [ -f "$f" ] && sed -i 's/ +kmod-qca-nss-drv-qdisc//g; s/ +kmod-qca-nss-drv-igs//g' "$f"; done; echo 'eqos: stripped qca-nss deps for x86'; fi
             # MosDNS 配对守卫: sbwml 仓界面+本体都在 package/mosdns, 缺了提前停
-            if grep -q '^CONFIG_PACKAGE_luci-app-mosdns=y' ../build/config.fragment; then
+            if grep -q '^CONFIG_PACKAGE_luci-app-mosdns=y' $GITHUB_WORKSPACE/build/config.fragment; then
               if [ ! -e package/mosdns/luci-app-mosdns/Makefile ] || [ ! -e package/mosdns/mosdns/Makefile ]; then echo '::error::sbwml mosdns clone missing (package/mosdns), stopping early.'; exit 1; fi
               echo 'mosdns paired clone OK: sbwml luci-app + binary, no init clash patch needed.'
             fi
@@ -245,29 +245,29 @@ jobs:
               echo '=== feed HEADs ===';
               for d in feeds/*/; do [ -d "$d/.git" ] && echo "$d $(git -C "$d" rev-parse --short HEAD 2>/dev/null)"; done;
               echo; echo '=== selected package sources ===';
-              for p in $(grep -oE '^CONFIG_PACKAGE_[A-Za-z0-9_+.-]+=y' ../build/config.fragment | sed 's/^CONFIG_PACKAGE_//;s/=y$//' | sort -u); do
+              for p in $(grep -oE '^CONFIG_PACKAGE_[A-Za-z0-9_+.-]+=y' $GITHUB_WORKSPACE/build/config.fragment | sed 's/^CONFIG_PACKAGE_//;s/=y$//' | sort -u); do
                 sel=$(for l in package/feeds/*/$p package/$p package/*/$p; do [ -e "$l" ] && echo "$l"; done | tr '\n' ' ');
                 all=$(find feeds -maxdepth 5 -type d -name "$p" 2>/dev/null | cut -d/ -f2 | sort -u | tr '\n' ' ');
                 echo "$p selected=${sel:-none} feeds=[$all]";
                 n=$(echo $all | wc -w); [ "$n" -gt 1 ] && echo "::warning::package $p exists in multiple feeds: $all (installed links: ${sel:-none})";
               done;
-            } > ../build-logs/package-sources.txt 2>&1 || true;
-            cnt=$(grep -c '::warning::' ../build-logs/package-sources.txt || true); echo "package-source audit done, $cnt multi-feed warnings (see diagnostics package-sources.txt)";
-          } 2>&1 | tee ../build-logs/feeds.log
+            } > $GITHUB_WORKSPACE/build-logs/package-sources.txt 2>&1 || true;
+            cnt=$(grep -c '::warning::' $GITHUB_WORKSPACE/build-logs/package-sources.txt || true); echo "package-source audit done, $cnt multi-feed warnings (see diagnostics package-sources.txt)";
+          } 2>&1 | tee $GITHUB_WORKSPACE/build-logs/feeds.log
 
       - name: Run diy-part2.sh
-        run: set -o pipefail; bash ../build/diy-part2.sh 2>&1 | tee ../build-logs/diy-part2.log
+        run: mkdir -p $GITHUB_WORKSPACE/build-logs; set -o pipefail; bash $GITHUB_WORKSPACE/build/diy-part2.sh 2>&1 | tee $GITHUB_WORKSPACE/build-logs/diy-part2.log
         working-directory: openwrt
 
       - name: Apply config and overlay files
         run: |
           set -o pipefail
-          mkdir -p ../build-logs
+          mkdir -p $GITHUB_WORKSPACE/build-logs
           {
           sed -i 's/px5g-mbedtls/px5g-standalone/g' feeds/luci/collections/luci/Makefile 2>/dev/null || true
-          cp ../build/config.fragment .config
+          cp $GITHUB_WORKSPACE/build/config.fragment .config
           mkdir -p files
-          cp -a ../build/files/. files/
+          cp -a $GITHUB_WORKSPACE/build/files/. files/
           make defconfig
           # === 变体排雷: defconfig 后强制去掉与必选完整版冲突的变体 ===
           # 保留 odhcpd / libustream-openssl / wpad / dnsmasq-full 完整版;
@@ -287,7 +287,7 @@ jobs:
           fail=0
           for p in luci-ssl px5g-mbedtls ipv6helper dnsmasq dnsmasq-dhcpv6 odhcpd-ipv6only libustream-mbedtls libustream-wolfssl wpad-basic wpad-basic-mbedtls wpad-basic-openssl wpad-basic-wolfssl wpad-mini wpad-mbedtls wpad-openssl wpad-wolfssl wpad-mesh-openssl wpad-mesh-wolfssl hostapd hostapd-basic hostapd-mini hostapd-mbedtls hostapd-openssl hostapd-wolfssl wpa-supplicant wpa-supplicant-basic wpa-supplicant-mini wpa-supplicant-mbedtls wpa-supplicant-openssl wpa-supplicant-wolfssl wpa-supplicant-mesh-openssl wpa-supplicant-mesh-wolfssl firewall; do
             if grep -q "^CONFIG_PACKAGE_${p}=y" .config; then
-              echo "::error::变体冲突残留: $p 被依赖重新拉入, 与必选完整版冲突, 提前终止, 不浪费编译时间"; echo "提示: 多半是某个已选/默认包依赖 $p (如 ipv6helper 拉 odhcpd-ipv6only, run15); config.fragment 相关行:"; grep -nE "ipv6helper|$p" ../build/config.fragment || true; grep -E "^CONFIG_DEFAULT_.*=y" .config | grep -iE "ipv6|odhcp|dnsmasq|wpad|ustream" || true; fail=1
+              echo "::error::变体冲突残留: $p 被依赖重新拉入, 与必选完整版冲突, 提前终止, 不浪费编译时间"; echo "提示: 多半是某个已选/默认包依赖 $p (如 ipv6helper 拉 odhcpd-ipv6only, run15); config.fragment 相关行:"; grep -nE "ipv6helper|$p" $GITHUB_WORKSPACE/build/config.fragment || true; grep -E "^CONFIG_DEFAULT_.*=y" .config | grep -iE "ipv6|odhcp|dnsmasq|wpad|ustream" || true; fail=1
             fi
           done
           [ "$fail" = 0 ] || exit 1
@@ -297,7 +297,7 @@ jobs:
           # defconfig 静默丢掉, 这里几分钟内拦住并列名单, 不编 3 小时。
           echo "=== 已选包存活校验 ==="
           missing=""
-          for p in $(grep -oE '^CONFIG_PACKAGE_[A-Za-z0-9_+.-]+=y' ../build/config.fragment | sed 's/^CONFIG_PACKAGE_//;s/=y$//' | sort -u); do
+          for p in $(grep -oE '^CONFIG_PACKAGE_[A-Za-z0-9_+.-]+=y' $GITHUB_WORKSPACE/build/config.fragment | sed 's/^CONFIG_PACKAGE_//;s/=y$//' | sort -u); do
             case " luci-ssl px5g-mbedtls ipv6helper dnsmasq dnsmasq-dhcpv6 odhcpd-ipv6only libustream-mbedtls libustream-wolfssl wpad-basic wpad-basic-mbedtls wpad-basic-openssl wpad-basic-wolfssl wpad-mini wpad-mbedtls wpad-openssl wpad-wolfssl wpad-mesh-openssl wpad-mesh-wolfssl hostapd hostapd-basic hostapd-mini hostapd-mbedtls hostapd-openssl hostapd-wolfssl wpa-supplicant wpa-supplicant-basic wpa-supplicant-mini wpa-supplicant-mbedtls wpa-supplicant-openssl wpa-supplicant-wolfssl wpa-supplicant-mesh-openssl wpa-supplicant-mesh-wolfssl firewall " in *" $p "*) continue;; esac
             grep -q "^CONFIG_PACKAGE_${p}=y" .config || missing="$missing $p"
           done
@@ -308,15 +308,16 @@ jobs:
           fi
           echo "已选包存活校验通过"
           df -h . | tail -1
-          } 2>&1 | tee ../build-logs/apply-config.log
+          } 2>&1 | tee $GITHUB_WORKSPACE/build-logs/apply-config.log
         working-directory: openwrt
 
       - name: Download packages
         working-directory: openwrt
         run: |
           set -o pipefail
+          mkdir -p $GITHUB_WORKSPACE/build-logs
           for i in 1 2 3; do
-            if make download -j8 2>&1 | tee ../build-logs/download.log; then break; fi
+            if make download -j8 2>&1 | tee $GITHUB_WORKSPACE/build-logs/download.log; then break; fi
             if [ "$i" = 3 ]; then echo "::error::make download failed after 3 attempts"; exit 1; fi
             echo "download attempt $i failed, retrying in 15s..."; sleep 15
           done
@@ -338,23 +339,23 @@ jobs:
           CCACHE_DIR: ${{ github.workspace }}/.ccache-xwrt
         run: |
           set -o pipefail
-          mkdir -p ../build-logs "$CCACHE_DIR"
+          mkdir -p $GITHUB_WORKSPACE/build-logs "$CCACHE_DIR"
           ccache --max-size=2G 2>/dev/null || true
-          echo "=== parallel build: make -j$(nproc) ===" | tee ../build-logs/compile.log
-          if make -j$(nproc) >> ../build-logs/compile.log 2>&1; then
-            echo "=== parallel build succeeded ===" | tee -a ../build-logs/compile.log
+          echo "=== parallel build: make -j$(nproc) ===" | tee $GITHUB_WORKSPACE/build-logs/compile.log
+          if make -j$(nproc) >> $GITHUB_WORKSPACE/build-logs/compile.log 2>&1; then
+            echo "=== parallel build succeeded ===" | tee -a $GITHUB_WORKSPACE/build-logs/compile.log
           else
             elapsed=$(( $(date +%s) - ${JOB_START_EPOCH:-$(date +%s)} ))
             remaining=$(( 21600 - elapsed ))
-            echo "parallel build failed after ${elapsed}s, ${remaining}s left before the 6h job timeout" | tee -a ../build-logs/compile.log
+            echo "parallel build failed after ${elapsed}s, ${remaining}s left before the 6h job timeout" | tee -a $GITHUB_WORKSPACE/build-logs/compile.log
             if [ "$remaining" -lt 3600 ]; then
               echo "::error::Compile failed and less than 60min left before the 6h timeout; skipping the single-threaded retry so diagnostics still upload. Download the xwrt-diagnostics artifact."
               exit 1
             fi
             echo "::warning::Parallel build failed; re-running single-threaded with V=s so the log shows exactly which package fails"
-            echo "=== retry single-threaded: make -j1 V=s ===" | tee -a ../build-logs/compile.log
-            if timeout $((remaining-1200)) make -j1 V=s >> ../build-logs/compile.log 2>&1; then
-              echo "=== single-threaded retry succeeded ===" | tee -a ../build-logs/compile.log
+            echo "=== retry single-threaded: make -j1 V=s ===" | tee -a $GITHUB_WORKSPACE/build-logs/compile.log
+            if timeout $((remaining-1200)) make -j1 V=s >> $GITHUB_WORKSPACE/build-logs/compile.log 2>&1; then
+              echo "=== single-threaded retry succeeded ===" | tee -a $GITHUB_WORKSPACE/build-logs/compile.log
             else
               echo "::error::Compile failed (parallel and single-threaded). Download the xwrt-diagnostics artifact: compile-errors.log and compile-tail-1000.log show the failing package."
               exit 1
@@ -389,10 +390,10 @@ jobs:
           else
             echo "openwrt/.config not found (source clone or defconfig did not finish)." > diagnostics/openwrt.config.missing.txt
           fi
-          for f in build-logs/feeds.log build-logs/diy-part2.log build-logs/download.log build-logs/apply-config.log; do [ -f "$f" ] && tail -n 1000 "$f" > diagnostics/$(basename $f); done
+          for f in build-logs/feeds.log build-logs/diy-part2.log build-logs/download.log build-logs/apply-config.log; do if [ -f "$f" ]; then tail -n 1000 "$f" > diagnostics/$(basename $f); fi; done
           [ -f build-logs/package-sources.txt ] && cp build-logs/package-sources.txt diagnostics/package-sources.txt || true
           [ -f build-logs/source-head.txt ] && cp build-logs/source-head.txt diagnostics/source-head.txt || true
-          { df -h .; echo; find openwrt/bin -maxdepth 4 -type f 2>/dev/null | head -n 100; } > diagnostics/disk-and-bin-files.txt
+          { df -h .; echo; find openwrt/bin -maxdepth 4 -type f 2>/dev/null | head -n 100 || true; } > diagnostics/disk-and-bin-files.txt
           ls -lh diagnostics
 
       - name: Upload build diagnostics
@@ -407,6 +408,7 @@ jobs:
       - name: Collect firmware
         run: |
           mkdir -p artifact
+          if [ ! -d openwrt/bin/targets ]; then echo '::error::openwrt/bin/targets does not exist - compile produced no output directory. Failing instead of showing Success without firmware.'; exit 1; fi
           # 保留相对路径, 同名文件不互相覆盖
           find openwrt/bin/targets -type f \( -name '*.bin' -o -name '*.img' -o -name '*.img.gz' -o -name '*.itb' -o -name '*.tar' -o -name '*.tar.gz' -o -name '*.manifest' -o -name '*.vmdk' -o -name '*.vdi' -o -name '*.qcow2' -o -name 'sha256sums' \) ! -name '*imagebuilder*' ! -name '*sdk*' ! -name '*toolchain*' -print0 | while IFS= read -r -d '' f; do rel="${f#openwrt/bin/targets/}"; mkdir -p "artifact/$(dirname "$rel")"; cp -v "$f" "artifact/$rel"; done
           find artifact -type f | sort
@@ -432,7 +434,7 @@ jobs:
       - name: Collect ImageBuilder and packages
         run: |
           mkdir -p ib-artifact pkg-artifact
-          find openwrt/bin/targets -type f -name '*imagebuilder*' -exec cp -v {} ib-artifact/ \;
+          if [ -d openwrt/bin/targets ]; then find openwrt/bin/targets -type f -name '*imagebuilder*' -exec cp -v {} ib-artifact/ \;; fi
           if [ -d openwrt/bin/packages ]; then mv openwrt/bin/packages/* pkg-artifact/ 2>/dev/null || cp -a openwrt/bin/packages/. pkg-artifact/; fi
           echo '=== imagebuilder ==='; ls -lh ib-artifact || true
           echo '=== packages ==='; du -sh pkg-artifact; find pkg-artifact -type f \( -name '*.apk' -o -name '*.ipk' \) | wc -l
