@@ -1,5 +1,5 @@
-# XWRT workflow v28 - inputs: device, source_repo, source_branch, source_commit, payload_b64
-# v28: amule intl fix in diy-part2 (modern gettext autopoint creates no intl/, build #3); v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
+# XWRT workflow v29 - inputs: device, source_repo, source_branch, source_commit, payload_b64
+# v29: cups apk version fix in diy-part2 (PKG_VERSION 2.3.3op2 -> 2.3.3, source pinned, build #4) + cloned-pkg PKG_VERSION letter-suffix scan; v28: amule intl fix in diy-part2 (modern gettext autopoint creates no intl/, build #3); v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
 #     workspace symlink openwrt -> /mnt/workdir/openwrt so all later
 #     relative paths keep working; swapoff before deleting /swapfile;
 #     stupidloud/cachewrtbuild toolchain cache (mixkey incl. source_commit,
@@ -66,7 +66,7 @@ on:
         description: 'Source commit to lock (empty = branch HEAD)'
         required: false
         type: string
-        default: 'acbe5e7b35e476e5efc4e3d4a4783e69b16e9cbc'
+        default: ''
       payload_b64:
         description: 'Payload from build station: gz:<base64 gzip>, file:<repo path>, or plain base64 (empty = use repo files)'
         required: false
