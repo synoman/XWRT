@@ -1,5 +1,5 @@
-# XWRT workflow v34 - inputs: device, source_repo, source_branch, source_commit, payload_b64
-# v33: tailscale file-clash fix in diy-part2 (stock tailscale Makefile no longer installs etc/config/tailscale + etc/init.d/tailscale, luci-app-tailscale enhanced config/init/helper kept, build #7 package/install overwrite; cloned luci-app config/init clash audit); v32: python installer fix in diy-part2 (empty PKG_INSTALL_DIR before -m installer, --overwrite-existing when installer>=1.0; setuptools 84 distutils-precedence.pth FileExistsError, build #6; audit of .pth/namespace + custom-Compile python packages); v31: apk build-dir pin in diy-part2 (implicit PKG_BUILD_DIR/HOST_BUILD_DIR + git PKG_SOURCE_SUBDIR pinned to upstream version; cups tarball top cups-2.3.3op2 vs empty cups-2.3.3, build #5); v30: full apk/autogen audit in diy-part2 (scan all package/+feeds/ Makefiles, apk-version.sh transform aware, letter-suffix fixes beyond clones; generic autogen.sh intl fallback); v29: cups apk version fix in diy-part2 (PKG_VERSION 2.3.3op2 -> 2.3.3, source pinned, build #4) + cloned-pkg PKG_VERSION letter-suffix scan; v28: amule intl fix in diy-part2 (modern gettext autopoint creates no intl/, build #3); v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
+# XWRT workflow v35 - inputs: device, source_repo, source_branch, source_commit, payload_b64
+# v35: optional auto-publish to GitHub Release - payload publish_release=true (page checkbox, default off) makes the success step gh release create/upload combined-efi img.gz + sha256sums + manifest + openwrt.config, tag xwrt-<device>-build<run_number>, permissions contents:write; v34: actions upgraded to Node 24 majors (checkout v7/cache v6/upload-artifact v7); v33: tailscale file-clash fix in diy-part2 (stock tailscale Makefile no longer installs etc/config/tailscale + etc/init.d/tailscale, luci-app-tailscale enhanced config/init/helper kept, build #7 package/install overwrite; cloned luci-app config/init clash audit); v32: python installer fix in diy-part2 (empty PKG_INSTALL_DIR before -m installer, --overwrite-existing when installer>=1.0; setuptools 84 distutils-precedence.pth FileExistsError, build #6; audit of .pth/namespace + custom-Compile python packages); v31: apk build-dir pin in diy-part2 (implicit PKG_BUILD_DIR/HOST_BUILD_DIR + git PKG_SOURCE_SUBDIR pinned to upstream version; cups tarball top cups-2.3.3op2 vs empty cups-2.3.3, build #5); v30: full apk/autogen audit in diy-part2 (scan all package/+feeds/ Makefiles, apk-version.sh transform aware, letter-suffix fixes beyond clones; generic autogen.sh intl fallback); v29: cups apk version fix in diy-part2 (PKG_VERSION 2.3.3op2 -> 2.3.3, source pinned, build #4) + cloned-pkg PKG_VERSION letter-suffix scan; v28: amule intl fix in diy-part2 (modern gettext autopoint creates no intl/, build #3); v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
 #     workspace symlink openwrt -> /mnt/workdir/openwrt so all later
 #     relative paths keep working; swapoff before deleting /swapfile;
 #     stupidloud/cachewrtbuild toolchain cache (mixkey incl. source_commit,
@@ -66,7 +66,7 @@ on:
         description: 'Source commit to lock (empty = branch HEAD)'
         required: false
         type: string
-        default: ''
+        default: 'acbe5e7b35e476e5efc4e3d4a4783e69b16e9cbc'
       payload_b64:
         description: 'Payload from build station: gz:<base64 gzip>, file:<repo path>, or plain base64 (empty = use repo files)'
         required: false
@@ -74,7 +74,7 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -141,7 +141,9 @@ jobs:
               if not dest.startswith(os.path.normpath('build/files') + os.sep): continue
               os.makedirs(os.path.dirname(dest), exist_ok=True)
               open(dest,'w').write(content)
-          print('device:', p.get('device'))
+          with open(os.environ['GITHUB_ENV'], 'a') as fh:
+              fh.write('PUBLISH_RELEASE=' + ('true' if p.get('publish_release') else 'false') + chr(10))
+          print('device:', p.get('device'), 'publish_release:', bool(p.get('publish_release')))
           PY
           else
             cp config.fragment build/config.fragment
@@ -455,6 +457,33 @@ jobs:
           path: pkg-artifact/
           retention-days: 14
           if-no-files-found: warn
+
+      - name: Publish firmware to Release (only when page checkbox was ticked)
+        if: success() && env.PUBLISH_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEVICE: ${{ inputs.device }}
+        run: |
+          set -euo pipefail
+          tag="xwrt-${DEVICE}-build${{ github.run_number }}"
+          mkdir -p release-assets
+          find artifact -type f -name '*combined-efi.img.gz' -exec cp -v {} release-assets/ \;
+          if [ -z "$(ls -A release-assets)" ]; then
+            echo '::warning::No combined-efi.img.gz found, publishing all firmware images instead.'
+            find artifact -type f \( -name '*.img.gz' -o -name '*.img' -o -name '*.bin' -o -name '*.itb' \) ! -name '*rootfs*' -exec cp -v {} release-assets/ \;
+          fi
+          find artifact -type f -name 'sha256sums' -exec cp -v {} release-assets/ \;
+          find artifact -type f -name '*.manifest' -exec cp -v {} release-assets/ \;
+          if [ -f diagnostics/openwrt.config ]; then cp -v diagnostics/openwrt.config release-assets/; elif [ -f openwrt/.config ]; then cp -v openwrt/.config release-assets/openwrt.config; fi
+          ls -lh release-assets
+          if [ -z "$(ls -A release-assets)" ]; then echo '::error::No release assets collected.'; exit 1; fi
+          notes="XWRT ${DEVICE} firmware from build #${{ github.run_number }} (run attempt ${{ github.run_attempt }}). Source: ${{ inputs.source_repo }}@${{ inputs.source_branch }} ${{ inputs.source_commit }}. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release-assets/* --clobber
+          else
+            gh release create "$tag" release-assets/* --title "XWRT ${DEVICE} build ${{ github.run_number }}" --notes "$notes"
+          fi
+          gh release view "$tag" --json url -q .url
 
       - name: Email notification (success or failure)
         if: always()
