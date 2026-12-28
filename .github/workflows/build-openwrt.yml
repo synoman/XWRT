@@ -1,4 +1,4 @@
-# XWRT workflow v33 - inputs: device, source_repo, source_branch, source_commit, payload_b64
+# XWRT workflow v34 - inputs: device, source_repo, source_branch, source_commit, payload_b64
 # v33: tailscale file-clash fix in diy-part2 (stock tailscale Makefile no longer installs etc/config/tailscale + etc/init.d/tailscale, luci-app-tailscale enhanced config/init/helper kept, build #7 package/install overwrite; cloned luci-app config/init clash audit); v32: python installer fix in diy-part2 (empty PKG_INSTALL_DIR before -m installer, --overwrite-existing when installer>=1.0; setuptools 84 distutils-precedence.pth FileExistsError, build #6; audit of .pth/namespace + custom-Compile python packages); v31: apk build-dir pin in diy-part2 (implicit PKG_BUILD_DIR/HOST_BUILD_DIR + git PKG_SOURCE_SUBDIR pinned to upstream version; cups tarball top cups-2.3.3op2 vs empty cups-2.3.3, build #5); v30: full apk/autogen audit in diy-part2 (scan all package/+feeds/ Makefiles, apk-version.sh transform aware, letter-suffix fixes beyond clones; generic autogen.sh intl fallback); v29: cups apk version fix in diy-part2 (PKG_VERSION 2.3.3op2 -> 2.3.3, source pinned, build #4) + cloned-pkg PKG_VERSION letter-suffix scan; v28: amule intl fix in diy-part2 (modern gettext autopoint creates no intl/, build #3); v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
 #     workspace symlink openwrt -> /mnt/workdir/openwrt so all later
 #     relative paths keep working; swapoff before deleting /swapfile;
@@ -96,7 +96,7 @@ jobs:
           echo '=== after ==='; df -h / /mnt
 
       - name: Checkout this repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           # 按分支名拉取，不要按触发时的 commit SHA 拉取：页面刚通过 API 更新完
           # workflow 就立刻触发时，新提交可能还没同步到 git 拉取端；仓库历史
@@ -198,7 +198,7 @@ jobs:
 
       - name: Restore download cache (openwrt/dl)
         id: cache-dl
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         continue-on-error: true
         with:
           path: /mnt/workdir/openwrt/dl
@@ -208,7 +208,7 @@ jobs:
 
       - name: Restore ccache
         id: cache-ccache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         continue-on-error: true
         with:
           path: .ccache-xwrt
@@ -327,7 +327,7 @@ jobs:
 
       - name: Save download cache
         if: success() && steps.cache-dl.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: /mnt/workdir/openwrt/dl
@@ -365,7 +365,7 @@ jobs:
 
       - name: Save ccache
         if: always() && steps.cache-ccache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: .ccache-xwrt
@@ -398,7 +398,7 @@ jobs:
 
       - name: Upload build diagnostics
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: xwrt-diagnostics-${{ inputs.device }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: diagnostics/
@@ -422,7 +422,7 @@ jobs:
           echo "collected $images firmware image file(s)"
 
       - name: Upload firmware artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: xwrt-${{ inputs.device }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: artifact/
@@ -441,7 +441,7 @@ jobs:
           if [ -z "$(ls -A ib-artifact)" ]; then echo '::warning::No ImageBuilder tarball found (CONFIG_IB may have been dropped); firmware artifact is unaffected.'; fi
 
       - name: Upload ImageBuilder artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: xwrt-imagebuilder-${{ inputs.device }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: ib-artifact/
@@ -449,7 +449,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload packages artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: xwrt-packages-${{ inputs.device }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: pkg-artifact/
