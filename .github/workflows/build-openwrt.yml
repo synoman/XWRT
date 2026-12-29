@@ -1,5 +1,5 @@
-# XWRT workflow v40 - inputs: device, source_repo, source_branch, source_commit, payload_b64
-# v40: missing-dep audit after defconfig (build #14 vssr lua-maxminddb died at package/install after 5h); v39: skip make download on exact dl cache hit (build #13 subset hit 6h timeout on slow runner, no compile error); v38: download fail-fast (make download exits 0 on package download 404; grep ERROR in download.log, build #12 zoneinfo); v37: daed host clang (CONFIG_BPF_TOOLCHAIN_HOST, build #10); v35: optional auto-publish to GitHub Release - payload publish_release=true (page checkbox, default off) makes the success step gh release create/upload combined-efi img.gz + sha256sums + manifest + openwrt.config, tag xwrt-<device>-build<run_number>, permissions contents:write; v34: actions upgraded to Node 24 majors (checkout v7/cache v6/upload-artifact v7); v33: tailscale file-clash fix in diy-part2 (stock tailscale Makefile no longer installs etc/config/tailscale + etc/init.d/tailscale, luci-app-tailscale enhanced config/init/helper kept, build #7 package/install overwrite; cloned luci-app config/init clash audit); v32: python installer fix in diy-part2 (empty PKG_INSTALL_DIR before -m installer, --overwrite-existing when installer>=1.0; setuptools 84 distutils-precedence.pth FileExistsError, build #6; audit of .pth/namespace + custom-Compile python packages); v31: apk build-dir pin in diy-part2 (implicit PKG_BUILD_DIR/HOST_BUILD_DIR + git PKG_SOURCE_SUBDIR pinned to upstream version; cups tarball top cups-2.3.3op2 vs empty cups-2.3.3, build #5); v30: full apk/autogen audit in diy-part2 (scan all package/+feeds/ Makefiles, apk-version.sh transform aware, letter-suffix fixes beyond clones; generic autogen.sh intl fallback); v29: cups apk version fix in diy-part2 (PKG_VERSION 2.3.3op2 -> 2.3.3, source pinned, build #4) + cloned-pkg PKG_VERSION letter-suffix scan; v28: amule intl fix in diy-part2 (modern gettext autopoint creates no intl/, build #3); v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
+# XWRT workflow v41 - inputs: device, source_repo, source_branch, source_commit, payload_b64
+# v41: ccache on (CONFIG_CCACHE=y, libcryptopp stripped in diy-part2, unique save key, -j nproc+2; subset #13/#15 hit 6h timeout with no compile error); v40: missing-dep audit after defconfig (build #14 vssr lua-maxminddb died at package/install after 5h); v39: skip make download on exact dl cache hit (build #13 subset hit 6h timeout on slow runner, no compile error); v38: download fail-fast (make download exits 0 on package download 404; grep ERROR in download.log, build #12 zoneinfo); v37: daed host clang (CONFIG_BPF_TOOLCHAIN_HOST, build #10); v35: optional auto-publish to GitHub Release - payload publish_release=true (page checkbox, default off) makes the success step gh release create/upload combined-efi img.gz + sha256sums + manifest + openwrt.config, tag xwrt-<device>-build<run_number>, permissions contents:write; v34: actions upgraded to Node 24 majors (checkout v7/cache v6/upload-artifact v7); v33: tailscale file-clash fix in diy-part2 (stock tailscale Makefile no longer installs etc/config/tailscale + etc/init.d/tailscale, luci-app-tailscale enhanced config/init/helper kept, build #7 package/install overwrite; cloned luci-app config/init clash audit); v32: python installer fix in diy-part2 (empty PKG_INSTALL_DIR before -m installer, --overwrite-existing when installer>=1.0; setuptools 84 distutils-precedence.pth FileExistsError, build #6; audit of .pth/namespace + custom-Compile python packages); v31: apk build-dir pin in diy-part2 (implicit PKG_BUILD_DIR/HOST_BUILD_DIR + git PKG_SOURCE_SUBDIR pinned to upstream version; cups tarball top cups-2.3.3op2 vs empty cups-2.3.3, build #5); v30: full apk/autogen audit in diy-part2 (scan all package/+feeds/ Makefiles, apk-version.sh transform aware, letter-suffix fixes beyond clones; generic autogen.sh intl fallback); v29: cups apk version fix in diy-part2 (PKG_VERSION 2.3.3op2 -> 2.3.3, source pinned, build #4) + cloned-pkg PKG_VERSION letter-suffix scan; v28: amule intl fix in diy-part2 (modern gettext autopoint creates no intl/, build #3); v27: CONFIG_CCACHE disabled - libcryptopp configure rejects space in ccache CXX (build #2); v26: full audit - mkdir build-logs in diy-part2/download, diagnostics/collect guards for missing bin dir (set -e/pipefail); v25: fix symlink relative build paths to $GITHUB_WORKSPACE (build #1 diy-part2 fail); v24: P3TERX audit P0 - source cloned to /mnt/workdir (big disk) with
 #     workspace symlink openwrt -> /mnt/workdir/openwrt so all later
 #     relative paths keep working; swapoff before deleting /swapfile;
 #     stupidloud/cachewrtbuild toolchain cache (mixkey incl. source_commit,
@@ -353,9 +353,9 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p $GITHUB_WORKSPACE/build-logs "$CCACHE_DIR"
-          ccache --max-size=2G 2>/dev/null || true
-          echo "=== parallel build: make -j$(nproc) ===" | tee $GITHUB_WORKSPACE/build-logs/compile.log
-          if make -j$(nproc) >> $GITHUB_WORKSPACE/build-logs/compile.log 2>&1; then
+          ccache --max-size=4G 2>/dev/null || true
+          echo "=== parallel build: make -j$(( $(nproc) + 2 )) ===" | tee $GITHUB_WORKSPACE/build-logs/compile.log
+          if make -j$(( $(nproc) + 2 )) >> $GITHUB_WORKSPACE/build-logs/compile.log 2>&1; then
             echo "=== parallel build succeeded ===" | tee -a $GITHUB_WORKSPACE/build-logs/compile.log
           else
             elapsed=$(( $(date +%s) - ${JOB_START_EPOCH:-$(date +%s)} ))
@@ -376,13 +376,13 @@ jobs:
           fi
           ccache --show-stats 2>/dev/null | head -n 20 || true
 
-      - name: Save ccache
-        if: always() && steps.cache-ccache.outputs.cache-hit != 'true'
+      - name: Save ccache (unique key per run so entries accumulate; restore-keys prefix picks newest)
+        if: always()
         uses: actions/cache/save@v6
         continue-on-error: true
         with:
           path: .ccache-xwrt
-          key: xwrt-ccache-${{ inputs.source_repo }}-${{ inputs.source_branch }}-${{ inputs.source_commit }}-${{ inputs.device }}-${{ hashFiles('build/config.fragment') }}
+          key: xwrt-ccache-${{ inputs.source_repo }}-${{ inputs.source_branch }}-${{ inputs.source_commit }}-${{ inputs.device }}-${{ hashFiles('build/config.fragment') }}-${{ github.run_number }}
 
       # 无论编译成功失败都上传诊断包：编译日志最后 1000 行 + 实际 .config + 包来源审计。
       # 失败时把这个 artifact 下载下来发给 Muse，就能定位是哪个包报错，
