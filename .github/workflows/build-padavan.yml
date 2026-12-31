@@ -1,4 +1,4 @@
-# Padavan workflow v2 (v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v71)
+# Padavan workflow v3 (v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v72)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -235,6 +235,21 @@ jobs:
           TNAME: ${{ inputs.template }}
         run: |
           tag="padavan-${TNAME}-build${{ github.run_number }}"
-          notes="Padavan $TNAME (lmq8267/padavan-KVR, KVR kernel keys, 802.11R default per workflow inputs). Firmware .trx + injected .config + sha256sums. Flash only on matching MTK hardware; back up EEPROM first."
+          # 基本信息取源码 defaults.h 实际默认值 (未实机验证, 刷后首次登录请核对)
+          DEFH=/opt/rt-n56u/trunk/user/shared/defaults.h
+          LANIP=$(sed -n 's/.*#define DEF_LAN_ADDR[^"]*"\([^"]*\)".*/\1/p' "$DEFH" | head -1)
+          DEFUSER=$(sed -n 's/.*#define SYS_USER_ROOT[^"]*"\([^"]*\)".*/\1/p' "$DEFH" | head -1)
+          DEFPASS=$(sed -n 's/.*#define DEF_ROOT_PASSWORD[^"]*"\([^"]*\)".*/\1/p' "$DEFH" | head -1)
+          notes="Padavan $TNAME 固件 (lmq8267/padavan-KVR, KVR 内核三键/802.11R 默认见 workflow inputs)
+          ## 基本信息 (源码 defaults.h 默认值, 未实机验证, 首次登录请核对)
+          - 后台地址: http://${LANIP:-192.168.2.1} (LAN 口直连, 电脑自动获取 IP; 若打不开试常见默认 192.168.2.1 / 192.168.1.1 / 192.168.123.1)
+          - 登录用户名: ${DEFUSER:-admin}
+          - 登录密码: ${DEFPASS:-admin} (默认密码, 登录后立即修改)
+          - SSH: ${DEFUSER:-admin}@${LANIP:-192.168.2.1} (dropbear, 默认开启)
+          ## 刷入布局
+          - 仅限对应 MTK 硬件 (K2P 须 A1/A2 版, B 版博通不可刷), 刷前备份 EEPROM/原厂固件。
+          - Breed 布局: Breed 后台选 .trx 刷入, 布局选 Breed/公版 (勿选原厂布局), 刷后双清 (恢复出厂+清 storage)。
+          - 已是 Padavan: 后台系统管理-固件升级选 .trx, 升级后建议恢复出厂再配置。
+          - 固件 .trx + 注入的 .config + sha256sums 一并附上, 刷前核对 sha256。"
           gh release create "$tag" /opt/images/*.trx "/opt/images/${TNAME}.config" /opt/images/sha256sums.txt --title "Padavan $TNAME build ${{ github.run_number }}" --notes "$notes" || gh release upload "$tag" /opt/images/*.trx "/opt/images/${TNAME}.config" /opt/images/sha256sums.txt --clobber
           gh release view "$tag" --json url,assets --jq '{url: .url, assets: [.assets[] | {name: .name, size: .size}]}'
