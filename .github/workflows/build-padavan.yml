@@ -1,4 +1,4 @@
-# Padavan workflow v1 - XWRT/Padavan 合并编译站 (page v71)
+# Padavan workflow v2 (v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v71)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -109,6 +109,14 @@ jobs:
           cd /opt/rt-n56u/toolchain-mipsel && sh dl_toolchain.sh
           find toolchain-3.4.x -maxdepth 2 | head -20
           mkdir -p /opt/images/
+          # 预下载下载型源码包 (上游 Makefile 用 wget 现下, nano-editor.org SSL 曾失败 build #1; curl 重试更稳, 已存在则 Makefile 跳过下载)
+          cd /opt/rt-n56u/trunk/user
+          [ -f nano/nano-5.3.tar.gz ] || curl -fL --retry 5 -o nano/nano-5.3.tar.gz https://ftp.gnu.org/gnu/nano/nano-5.3.tar.gz
+          [ -f ttyd/ttyd-1.6.3.tar.gz ] || curl -fL --retry 5 -o ttyd/ttyd-1.6.3.tar.gz https://github.com/tsl0922/ttyd/archive/1.6.3.tar.gz
+          [ -f iperf3/iperf-3.18.tar.gz ] || curl -fL --retry 5 -o iperf3/iperf-3.18.tar.gz https://downloads.es.net/pub/iperf/iperf-3.18.tar.gz
+          [ -f lrzsz/lrzsz-0.12.20.tar.gz ] || curl -fL --retry 5 -o lrzsz/lrzsz-0.12.20.tar.gz https://ohse.de/uwe/releases/lrzsz-0.12.20.tar.gz
+          [ -f htop/htop-3.3.0.tar.xz ] || curl -fL --retry 5 -o htop/htop-3.3.0.tar.xz http://sources.buildroot.net/htop/htop-3.3.0.tar.xz
+          ls -lh nano/nano-5.3.tar.gz ttyd/ttyd-1.6.3.tar.gz iperf3/iperf-3.18.tar.gz lrzsz/lrzsz-0.12.20.tar.gz htop/htop-3.3.0.tar.xz
       - name: 注入插件/KVR/R默认开关
         env:
           TNAME: ${{ inputs.template }}
