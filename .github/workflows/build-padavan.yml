@@ -1,4 +1,4 @@
-# Padavan workflow v4 (v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v72)
+# Padavan workflow v5 (v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v74)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -77,6 +77,30 @@ on:
         description: 802.11R 运行时默认打开 (改 defaults.c)
         type: boolean
         default: true
+      ssid24:
+        description: 2.4G SSID (注入 defaults.c rt_ssid)
+        required: false
+        default: XWRT
+      ssid5:
+        description: 5G SSID (注入 defaults.c wl_ssid)
+        required: false
+        default: XWRT_5G
+      wifi_key:
+        description: WiFi 密码 (至少8位, 留空用源码默认; 公开仓勿填真实密码)
+        required: false
+        default: ''
+      wifi_opt:
+        description: 优化无线设置 (2.4G WPA2-AES/20MHz/g-n/WMM/KVR, 5G WPA2-AES/80MHz/WMM/KVR)
+        type: boolean
+        default: true
+      channel24:
+        description: 2.4G 信道 (0自动, 建议1/6/11避开主路由)
+        required: false
+        default: '0'
+      channel5:
+        description: 5G 信道 (0自动, 建议36/44/149/157避开主路由)
+        required: false
+        default: '0'
       publish_release:
         description: 编译成功后发布到 Release
         type: boolean
@@ -131,6 +155,12 @@ jobs:
           CONFIG_LINES: ${{ inputs.config_lines }}
           KVR: ${{ inputs.kvr }}
           R_DEFAULT: ${{ inputs.r_default }}
+          SSID24: ${{ inputs.ssid24 }}
+          SSID5: ${{ inputs.ssid5 }}
+          WIFI_KEY: ${{ inputs.wifi_key }}
+          WIFI_OPT: ${{ inputs.wifi_opt }}
+          CHANNEL24: ${{ inputs.channel24 }}
+          CHANNEL5: ${{ inputs.channel5 }}
         run: |
           set -eu
           case "$TNAME" in
@@ -198,6 +228,39 @@ jobs:
             grep -q '{ "rt_HT_80211R", "1" }' user/shared/defaults.c || { echo "rt_HT_80211R 默认值注入失败"; exit 1; }
           fi
           grep -E '80211KV|80211R' user/shared/defaults.c
+          # SSID/密码/信道/无线优化预设注入 defaults.c (nvram 出厂默认, 恢复出厂后生效)
+          python3 - <<'PYEOF'
+          import os, re, sys
+          p='user/shared/defaults.c'; s=open(p).read()
+          def chk(v,name):
+              if any(c in v for c in '"\\\n\r'): sys.exit(name+' 含非法字符')
+              return v
+          ssid24=chk(os.environ.get('SSID24','').strip(),'ssid24'); ssid5=chk(os.environ.get('SSID5','').strip(),'ssid5')
+          key=chk(os.environ.get('WIFI_KEY',''),'wifi_key')
+          if key and len(key)<8: sys.exit('wifi_key 至少 8 位')
+          ch24=os.environ.get('CHANNEL24','0').strip() or '0'; ch5=os.environ.get('CHANNEL5','0').strip() or '0'
+          if ch24 not in [str(x) for x in [0,1,2,3,4,5,6,7,8,9,10,11,12,13]]: sys.exit('channel24 非法')
+          if ch5 not in [str(x) for x in [0,36,40,44,48,52,56,60,64,100,104,108,112,116,120,124,128,132,136,140,144,149,153,157,161,165]]: sys.exit('channel5 非法')
+          vals={}
+          if ssid24: vals['rt_ssid']=ssid24; vals['rt_ssid2']=ssid24
+          if ssid5: vals['wl_ssid']=ssid5; vals['wl_ssid2']=ssid5
+          if key: vals['rt_wpa_psk']=key; vals['wl_wpa_psk']=key
+          vals['rt_channel']=ch24; vals['wl_channel']=ch5
+          if os.environ.get('WIFI_OPT')=='true':
+              vals.update({'rt_gmode':'5','rt_HT_BW':'0','wl_HT_BW':'2','rt_auth_mode':'psk','wl_auth_mode':'psk','rt_wpa_mode':'2','wl_wpa_mode':'2','rt_crypto':'aes','wl_crypto':'aes','rt_wme':'1','wl_wme':'1','rt_HT_80211KV':'1','wl_HT_80211KV':'1','rt_HT_80211R':'1','wl_HT_80211R':'1'})
+          for k,v in vals.items():
+              pat=re.compile(r'(\{ "'+k+r'", )(?:"[^"]*"|[A-Z_0-9]+)( \})')
+              s,n=pat.subn(lambda m: m.group(1)+'"'+v+'"'+m.group(2), s, count=1)
+              if n!=1: sys.exit('defaults.c 注入失败: '+k)
+          open(p,'w').write(s)
+          print('wifi defaults injected:', {k:('***' if 'psk' in k else v) for k,v in vals.items()})
+          PYEOF
+          mkdir -p /opt/images
+          grep -E '"(rt_ssid|wl_ssid|rt_channel|wl_channel|rt_HT_BW|wl_HT_BW|rt_gmode|rt_auth_mode|wl_auth_mode|rt_wpa_mode|wl_wpa_mode|rt_crypto|wl_crypto|rt_wme|wl_wme|rt_HT_80211KV|wl_HT_80211KV|rt_HT_80211R|wl_HT_80211R)"' user/shared/defaults.c > /opt/images/wifi-defaults.txt
+          cat /opt/images/wifi-defaults.txt
+          if [ -n "$SSID24" ]; then grep -qF "\"rt_ssid\", \"$SSID24\"" user/shared/defaults.c || { echo "rt_ssid 注入校验失败"; exit 1; }; fi
+          if [ -n "$SSID5" ]; then grep -qF "\"wl_ssid\", \"$SSID5\"" user/shared/defaults.c || { echo "wl_ssid 注入校验失败"; exit 1; }; fi
+
           echo "--- 最终 .config 中 =y 的键 ---"
           grep -E '=y$' .config || true
       - name: 编译 (build_firmware_modify 模板名 0, 0 表示用已注入的 .config)
@@ -241,6 +304,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TNAME: ${{ inputs.template }}
+          SSID24: ${{ inputs.ssid24 }}
+          SSID5: ${{ inputs.ssid5 }}
+          CHANNEL24: ${{ inputs.channel24 }}
+          CHANNEL5: ${{ inputs.channel5 }}
+          WIFI_OPT: ${{ inputs.wifi_opt }}
         run: |
           tag="padavan-${TNAME}-build${{ github.run_number }}"
           # 基本信息取源码 defaults.h 实际默认值 (未实机验证, 刷后首次登录请核对)
@@ -254,6 +322,10 @@ jobs:
           - 登录用户名: ${DEFUSER:-admin}
           - 登录密码: ${DEFPASS:-admin} (默认密码, 登录后立即修改)
           - SSH: ${DEFUSER:-admin}@${LANIP:-192.168.2.1} (dropbear, 默认开启)
+          ## 无线默认 (恢复出厂后生效)
+          - 2.4G SSID: ${SSID24:-源码默认} / 信道 ${CHANNEL24:-0} (0=自动, 建议 1/6/11 避开主路由)
+          - 5G SSID: ${SSID5:-源码默认} / 信道 ${CHANNEL5:-0} (0=自动, 建议 36/44/149/157 避开主路由)
+          - 优化无线设置: ${WIFI_OPT} (2.4G WPA2-AES/20MHz/g-n/WMM/KVR; 5G WPA2-AES/80MHz/WMM/KVR); WiFi 密码见编译时设置, 未填为源码默认 1234567890
           ## 工作模式向导
           - 系统管理-工作模式: 路由/AP/中继三模式向导 (中继可扫描上级WiFi); 恢复出厂后首页有首次设置横幅。
           ## 刷入布局
