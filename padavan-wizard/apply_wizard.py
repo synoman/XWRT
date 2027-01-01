@@ -37,8 +37,8 @@ idx = os.path.join(www, "index.asp")
 s = open(idx, encoding="utf-8", errors="ignore").read()
 if "wizard_done" not in s:
     banner = ('<script>if("<% nvram_get_x("", "wizard_done"); %>"==="0"){'
-              'document.write(\'<div style="background:#ff9800;color:#000;padding:14px;text-align:center;font-size:16px">'
-              '尚未完成工作模式设置 <a href="Advanced_OperationMode_Content.asp">点击进入模式向导（路由/AP/中继）</a></div>\');}</script>\n')
+              'document.write(\'<div style="background:rgba(46,84,130,.9);color:#fff;padding:14px;text-align:center;font-size:16px;border-bottom:1px solid rgba(255,255,255,.25)">'
+              '尚未完成工作模式设置 <a href="Advanced_OperationMode_Content.asp" style="color:#bfe0ff">点击进入模式向导（路由/AP/中继）</a></div>\');}</script>\n')
     if "</body>" in s:
         s = s.replace("</body>", banner + "</body>", 1)
     else:
