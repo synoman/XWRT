@@ -1,4 +1,4 @@
-# Padavan workflow v9 (v9: LAN IP locked 192.168.2.1 explicit lan_ipaddr injection+verify, retained-nvram 192.168.3.1 note; v8: SSH motd extra - mode/SSID/KVR/WAN+LAN port rates/temp; v7: hwcheck optional - hardware check page+script in firmware, LAN-only test; v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v79)
+# Padavan workflow v10 (v10: dropbear 2026.94 SSH fix - strip wl500g-era -4/-6 startup args (Invalid option -4), wizard UI unified with transparent theme; v9: LAN IP locked 192.168.2.1 explicit lan_ipaddr injection+verify, retained-nvram 192.168.3.1 note; v8: SSH motd extra - mode/SSID/KVR/WAN+LAN port rates/temp; v7: hwcheck optional - hardware check page+script in firmware, LAN-only test; v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v80)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -149,6 +149,10 @@ jobs:
           [ -f lrzsz/lrzsz-0.12.20.tar.gz ] || curl -fL --retry 5 -o lrzsz/lrzsz-0.12.20.tar.gz https://ohse.de/uwe/releases/lrzsz-0.12.20.tar.gz
           [ -f htop/htop-3.3.0.tar.xz ] || curl -fL --retry 5 -o htop/htop-3.3.0.tar.xz http://sources.buildroot.net/htop/htop-3.3.0.tar.xz
           ls -lh nano/nano-5.3.tar.gz ttyd/ttyd-1.6.3.tar.gz iperf3/iperf-3.18.tar.gz lrzsz/lrzsz-0.12.20.tar.gz htop/htop-3.3.0.tar.xz
+      - name: 修复 dropbear SSH 启动 (2026.94 不支持 -4/-6 参数)
+        run: |
+          grep -rn "dropbear" /opt/rt-n56u/trunk/user/rc /opt/rt-n56u/trunk/user/scripts /opt/rt-n56u/trunk/user/dropbear/sshd.sh 2>/dev/null | grep -v "^Binary" | head -30 || true
+          python3 "$GITHUB_WORKSPACE/padavan-dropbear/apply_dropbear.py" /opt/rt-n56u/trunk
       - name: 注入工作模式向导完整版
         run: |
           python3 "$GITHUB_WORKSPACE/padavan-wizard/apply_wizard.py" /opt/rt-n56u/trunk "$GITHUB_WORKSPACE/padavan-wizard"
