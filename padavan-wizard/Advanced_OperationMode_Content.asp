@@ -1,13 +1,22 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>工作模式向导</title>
 <style>
-body{font-family:sans-serif;background:rgba(20,24,32,.92);color:#eee;margin:20px}
-.card{display:inline-block;width:29%;min-width:200px;vertical-align:top;border:2px solid #555;border-radius:10px;padding:14px;margin:6px;cursor:pointer;background:rgba(255,255,255,.06)}
-.card.sel{border-color:#4caf50;background:rgba(76,175,80,.15)}
-.card h3{margin:4px 0}.box{border:1px solid #555;border-radius:10px;padding:16px;margin:12px 6px;background:rgba(255,255,255,.05)}
-label{display:block;margin:10px 0 4px}input,select{padding:7px;width:280px;max-width:90%}
-button{padding:10px 22px;margin:8px 6px 0 0;cursor:pointer}.warn{color:#ffb74d}.big{font-size:22px;color:#81c784}
-.apitem{padding:8px;border-bottom:1px solid #444;cursor:pointer}.apitem:hover{background:rgba(255,255,255,.1)}
+/* 与固件透明主题统一: wood.jpg 背景 + 深蓝玻璃面板 (同 yuos-bit 主题) */
+body{font-family:"Helvetica Neue",Arial,"Microsoft YaHei",sans-serif;color:#dbe6f2;margin:20px;
+background:linear-gradient(135deg,rgba(26,42,74,.88),rgba(58,90,122,.82) 55%,rgba(122,74,106,.85)) fixed,url(bootstrap/img/bg/wood.jpg) center/cover fixed}
+h2{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.6)}a{color:#90caf9}
+.card{display:inline-block;width:29%;min-width:200px;vertical-align:top;border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:14px;margin:6px;cursor:pointer;background:rgba(13,27,46,.72);box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.card:hover{background:rgba(23,43,70,.8)}
+.card.sel{border-color:#5b9bd5;background:rgba(46,84,130,.78);box-shadow:0 0 0 1px #5b9bd5,0 4px 18px rgba(0,0,0,.4)}
+.card h3{margin:4px 0;color:#fff}.box{border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:16px;margin:12px 6px;background:rgba(13,27,46,.72);box-shadow:0 4px 18px rgba(0,0,0,.35);backdrop-filter:blur(6px)}
+.box h3{color:#fff;margin-top:0}
+label{display:block;margin:10px 0 4px;color:#b9cadd}
+input,select{padding:7px;width:280px;max-width:90%;background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22);border-radius:4px;color:#fff}
+input:focus,select:focus{outline:none;border-color:#5b9bd5}
+button{padding:10px 22px;margin:8px 6px 0 0;cursor:pointer;background:#2e5a8a;border:1px solid #4a7fb5;border-radius:4px;color:#fff}
+button:hover{background:#3870ab}
+.warn{color:#ffb74d}.big{font-size:22px;color:#8fd18f}
+.apitem{padding:8px;border-bottom:1px solid rgba(255,255,255,.12);cursor:pointer}.apitem:hover{background:rgba(91,155,213,.25)}
 </style></head><body>
 <h2>工作模式向导</h2>
 <p>当前模式 sw_mode=<% nvram_get_x("", "sw_mode"); %>，当前管理地址 <% nvram_get_x("", "lan_ipaddr"); %>。<a href="index.asp" style="color:#90caf9">返回首页</a></p>
