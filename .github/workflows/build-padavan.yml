@@ -1,4 +1,4 @@
-# Padavan workflow v5 (v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v74)
+# Padavan workflow v6 (v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v75)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -89,18 +89,18 @@ on:
         description: WiFi 密码 (至少8位, 留空用源码默认; 公开仓勿填真实密码)
         required: false
         default: ''
-      wifi_opt:
-        description: 优化无线设置 (2.4G WPA2-AES/20MHz/g-n/WMM/KVR, 5G WPA2-AES/80MHz/WMM/KVR)
-        type: boolean
-        default: true
+      wifi_mode:
+        description: 无线优化方向 compat=2.4G智能硬件兼容+5G性能 / performance=双频性能(智能硬件兼容可能有问题) / off=不优化
+        required: false
+        default: compat
       channel24:
-        description: 2.4G 信道 (0自动, 建议1/6/11避开主路由)
+        description: 2.4G 信道 (固定避干扰, 默认6, 可选1/11与主路由错开, 0自动)
         required: false
-        default: '0'
+        default: '6'
       channel5:
-        description: 5G 信道 (0自动, 建议36/44/149/157避开主路由)
+        description: 5G 信道 (固定避干扰, 默认44, 可选36/149/157与主路由错开, 0自动)
         required: false
-        default: '0'
+        default: '44'
       publish_release:
         description: 编译成功后发布到 Release
         type: boolean
@@ -158,7 +158,7 @@ jobs:
           SSID24: ${{ inputs.ssid24 }}
           SSID5: ${{ inputs.ssid5 }}
           WIFI_KEY: ${{ inputs.wifi_key }}
-          WIFI_OPT: ${{ inputs.wifi_opt }}
+          WIFI_MODE: ${{ inputs.wifi_mode }}
           CHANNEL24: ${{ inputs.channel24 }}
           CHANNEL5: ${{ inputs.channel5 }}
         run: |
@@ -246,10 +246,16 @@ jobs:
           if ssid5: vals['wl_ssid']=ssid5; vals['wl_ssid2']=ssid5
           if key: vals['rt_wpa_psk']=key; vals['wl_wpa_psk']=key
           vals['rt_channel']=ch24; vals['wl_channel']=ch5
-          if os.environ.get('WIFI_OPT')=='true':
-              vals.update({'rt_gmode':'5','rt_HT_BW':'0','wl_HT_BW':'2','rt_auth_mode':'psk','wl_auth_mode':'psk','rt_wpa_mode':'2','wl_wpa_mode':'2','rt_crypto':'aes','wl_crypto':'aes','rt_wme':'1','wl_wme':'1','rt_HT_80211KV':'1','wl_HT_80211KV':'1','rt_HT_80211R':'1','wl_HT_80211R':'1'})
+          mode=os.environ.get('WIFI_MODE','compat')
+          if mode not in ('compat','performance','off'): sys.exit('wifi_mode 非法: '+mode)
+          if mode!='off':
+              vals.update({'wl_HT_BW':'2','rt_auth_mode':'psk','wl_auth_mode':'psk','rt_wpa_mode':'2','wl_wpa_mode':'2','rt_crypto':'aes','wl_crypto':'aes','rt_wme':'1','wl_wme':'1','rt_HT_80211KV':'1','wl_HT_80211KV':'1','wl_HT_80211R':'1'})
+          if mode=='compat':
+              vals.update({'rt_gmode':'5','rt_HT_BW':'0','rt_HT_80211R':'0'})
+          if mode=='performance':
+              vals.update({'rt_gmode':'5','rt_HT_BW':'1','rt_HT_80211R':'1'})
           for k,v in vals.items():
-              pat=re.compile(r'(\{ "'+k+r'", )(?:"[^"]*"|[A-Z_0-9]+)( \})')
+              pat=re.compile(r'(\{ "'+k+r'",\s+)(?:"[^"]*"|[A-Z_0-9]+)(\s+\})')
               s,n=pat.subn(lambda m: m.group(1)+'"'+v+'"'+m.group(2), s, count=1)
               if n!=1: sys.exit('defaults.c 注入失败: '+k)
           open(p,'w').write(s)
@@ -308,7 +314,7 @@ jobs:
           SSID5: ${{ inputs.ssid5 }}
           CHANNEL24: ${{ inputs.channel24 }}
           CHANNEL5: ${{ inputs.channel5 }}
-          WIFI_OPT: ${{ inputs.wifi_opt }}
+          WIFI_MODE: ${{ inputs.wifi_mode }}
         run: |
           tag="padavan-${TNAME}-build${{ github.run_number }}"
           # 基本信息取源码 defaults.h 实际默认值 (未实机验证, 刷后首次登录请核对)
@@ -325,7 +331,7 @@ jobs:
           ## 无线默认 (恢复出厂后生效)
           - 2.4G SSID: ${SSID24:-源码默认} / 信道 ${CHANNEL24:-0} (0=自动, 建议 1/6/11 避开主路由)
           - 5G SSID: ${SSID5:-源码默认} / 信道 ${CHANNEL5:-0} (0=自动, 建议 36/44/149/157 避开主路由)
-          - 优化无线设置: ${WIFI_OPT} (2.4G WPA2-AES/20MHz/g-n/WMM/KVR; 5G WPA2-AES/80MHz/WMM/KVR); WiFi 密码见编译时设置, 未填为源码默认 1234567890
+          - 无线优化方向: ${WIFI_MODE} (compat=2.4G WPA2-AES/20MHz/g-n/WMM/KV开R关 + 5G WPA2-AES/80MHz/WMM/KVR; performance=双频性能 2.4G 40MHz/KVR 智能硬件兼容可能有问题; 信道固定避干扰); WiFi 密码见编译时设置, 未填为源码默认 1234567890
           ## 工作模式向导
           - 系统管理-工作模式: 路由/AP/中继三模式向导 (中继可扫描上级WiFi); 恢复出厂后首页有首次设置横幅。
           ## 刷入布局
