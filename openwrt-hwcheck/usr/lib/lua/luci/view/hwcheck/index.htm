@@ -1,0 +1,19 @@
+<%+header%>
+<h2>硬件全面检测（仅 LAN 连电脑可测）</h2>
+<p>只读检测：无线芯片/驱动/射频、WAN/LAN 口 link/速率/错误计数、CPU/内存/Flash、温度、EEPROM/MAC、LED/按钮。未插线口报未连接，不算故障。</p>
+<p>
+<button class="cbi-button" onclick="run('full')">全面检测</button>
+<button class="cbi-button" onclick="run('eth')">有线口</button>
+<button class="cbi-button" onclick="run('wifi')">无线/EEPROM</button>
+<button class="cbi-button" onclick="run('sys')">系统</button>
+<button class="cbi-button" onclick="run('led')">LED/按钮</button>
+</p>
+<pre id="out" style="white-space:pre-wrap">点上面按钮开始…</pre>
+<script>
+function run(m){document.getElementById('out').textContent='检测中…';
+ fetch('<%=luci.dispatcher.build_url("admin/system/hwcheck/run")%>?mode='+m)
+  .then(function(r){return r.text()})
+  .then(function(t){document.getElementById('out').textContent=t})
+  .catch(function(e){document.getElementById('out').textContent='失败: '+e});}
+</script>
+<%+footer%>
