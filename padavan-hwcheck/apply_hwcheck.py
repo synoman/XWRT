@@ -22,11 +22,13 @@ if os.path.isfile(mk):
     if "hw-check" not in s:
         # Padavan scripts Makefile typically lists scripts in SCRIPTS or install lines;
         # append explicit install rule hook if a romfs install target exists.
-        if "romfs" in s:
-            s += ("\n# hw-check (XTools)\n"
-                  "romfs::\n\t$(ROMFSINST) -p +x /usr/sbin/hw-check.sh\n")
+        import re
+        m = re.search(r'^romfs::?[^\n]*\n', s, re.M)
+        if m:
+            # insert into existing romfs recipe (appending romfs:: conflicts with romfs:)
+            s = s[:m.end()] + "\t$(ROMFSINST) -p +x /usr/sbin/hw-check.sh\n" + s[m.end():]
             open(mk, "w", encoding="utf-8").write(s)
-            print("scripts Makefile patched (romfs install hw-check.sh)")
+            print("scripts Makefile patched (romfs recipe + hw-check.sh)")
         else:
             print("WARNING: scripts Makefile has no romfs target; hw-check.sh may not install")
     else:
