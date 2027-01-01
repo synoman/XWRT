@@ -1,4 +1,4 @@
-# Padavan workflow v7 (v7: hwcheck optional - hardware check page+script in firmware, LAN-only test; v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v76)
+# Padavan workflow v8 (v8: SSH motd extra - mode/SSID/KVR/WAN+LAN port rates/temp; v7: hwcheck optional - hardware check page+script in firmware, LAN-only test; v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v77)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -105,6 +105,10 @@ on:
         description: 内置硬件全面检测 (后台页面+hw-check.sh, 仅LAN连电脑可测无线/WAN/LAN/EEPROM/LED)
         type: boolean
         default: true
+      motd:
+        description: SSH 登录横幅增强 (工作模式/SSID/KVR/WAN与LAN各口速率/温度)
+        type: boolean
+        default: true
       publish_release:
         description: 编译成功后发布到 Release
         type: boolean
@@ -160,6 +164,13 @@ jobs:
           grep -q HwCheck /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/index.asp
           test -x /opt/rt-n56u/trunk/user/scripts/hw-check.sh
           sh -n /opt/rt-n56u/trunk/user/scripts/hw-check.sh
+      - name: 注入 SSH 登录横幅增强 (可选)
+        if: inputs.motd
+        run: |
+          python3 "$GITHUB_WORKSPACE/padavan-motd/apply_motd.py" /opt/rt-n56u/trunk "$GITHUB_WORKSPACE/padavan-motd"
+          grep -q motd-extra /opt/rt-n56u/trunk/user/scripts/profile
+          grep -q motd-extra /opt/rt-n56u/trunk/user/scripts/Makefile
+          sh -n /opt/rt-n56u/trunk/user/scripts/motd-extra.sh
       - name: 注入插件/KVR/R默认开关
         env:
           TNAME: ${{ inputs.template }}
@@ -345,6 +356,8 @@ jobs:
           - 无线优化方向: ${WIFI_MODE} (compat=2.4G WPA2-AES/20MHz/g-n/WMM/KV开R关 + 5G WPA2-AES/80MHz/WMM/KVR; performance=双频性能 2.4G 40MHz/KVR 智能硬件兼容可能有问题; 信道固定避干扰); WiFi 密码见编译时设置, 未填为源码默认 1234567890
           ## 硬件全面检测
           - 首页链接/Advanced_HwCheck_Content.asp + 控制台运行 hw-check.sh full (仅LAN连电脑可测无线/WAN/LAN/EEPROM/LED, 只读)。
+          ## SSH 登录横幅
+          - 登录后在原 sysinfo 下方显示工作模式/2.4G与5G SSID信道KVR/WAN口速率/LAN口数量及各口速率/温度(无传感器明说)/网关DNS/DHCP租约。
           ## 工作模式向导
           - 系统管理-工作模式: 路由/AP/中继三模式向导 (中继可扫描上级WiFi); 恢复出厂后首页有首次设置横幅。
           ## 刷入布局
