@@ -1,4 +1,4 @@
-# Padavan workflow v3 (v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v72)
+# Padavan workflow v4 (v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v72)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -117,6 +117,14 @@ jobs:
           [ -f lrzsz/lrzsz-0.12.20.tar.gz ] || curl -fL --retry 5 -o lrzsz/lrzsz-0.12.20.tar.gz https://ohse.de/uwe/releases/lrzsz-0.12.20.tar.gz
           [ -f htop/htop-3.3.0.tar.xz ] || curl -fL --retry 5 -o htop/htop-3.3.0.tar.xz http://sources.buildroot.net/htop/htop-3.3.0.tar.xz
           ls -lh nano/nano-5.3.tar.gz ttyd/ttyd-1.6.3.tar.gz iperf3/iperf-3.18.tar.gz lrzsz/lrzsz-0.12.20.tar.gz htop/htop-3.3.0.tar.xz
+      - name: 注入工作模式向导 (完整版: 路由/AP/中继扫描+首次开机横幅)
+        run: |
+          python3 "$GITHUB_WORKSPACE/padavan-wizard/apply_wizard.py" /opt/rt-n56u/trunk "$GITHUB_WORKSPACE/padavan-wizard"
+          grep -q wizard_done /opt/rt-n56u/trunk/user/shared/defaults.c
+          grep -q wizard_done /opt/rt-n56u/trunk/user/httpd/variables.c
+          grep -q wizard_done /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/index.asp
+          grep -q wds_aplist /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/Advanced_OperationMode_Content.asp
+          ls -lh /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/Advanced_OperationMode_Content.asp
       - name: 注入插件/KVR/R默认开关
         env:
           TNAME: ${{ inputs.template }}
@@ -246,7 +254,7 @@ jobs:
           - 登录用户名: ${DEFUSER:-admin}
           - 登录密码: ${DEFPASS:-admin} (默认密码, 登录后立即修改)
           - SSH: ${DEFUSER:-admin}@${LANIP:-192.168.2.1} (dropbear, 默认开启)
-          ## 刷入布局
+          ## 工作模式向导\n          - 系统管理-工作模式: 路由/AP/中继三模式向导 (中继可扫描上级WiFi); 恢复出厂后首页有首次设置横幅。\n          ## 刷入布局
           - 仅限对应 MTK 硬件 (K2P 须 A1/A2 版, B 版博通不可刷), 刷前备份 EEPROM/原厂固件。
           - Breed 布局: Breed 后台选 .trx 刷入, 布局选 Breed/公版 (勿选原厂布局), 刷后双清 (恢复出厂+清 storage)。
           - 已是 Padavan: 后台系统管理-固件升级选 .trx, 升级后建议恢复出厂再配置。
