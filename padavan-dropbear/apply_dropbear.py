@@ -30,8 +30,14 @@ for root in roots:
             out_lines = []
             changed = False
             for line in s.split("\n"):
-                if "dropbear" in line or "sshd" in line:
+                if "dropbear" in line or "sshd" in line or "key_4" in line or "key_6" in line:
                     new = line
+                    # sshd.sh form: key_4="-4" assignment + $key_4 in dropbear cmd
+                    if re.match(r'\s*key_[46]=', new):
+                        new = re.sub(r'key_[46]="-[46]"', 'key_4=""', new)
+                        new = re.sub(r"key_[46]='-[46]'", "key_4=''", new)
+                    new = re.sub(r'\$key_[46]\b', '', new)
+                    new = re.sub(r'\$\{key_[46]\}', '', new)
                     # C argv form: "-4",  /  "-6",
                     new = re.sub(r'"-[46]"\s*,\s*', '', new)
                     # shell form: dropbear -4 -p ... / "dropbear -4 ..."
@@ -58,6 +64,8 @@ for root in roots:
             try:
                 for line in open(fp, encoding="utf-8", errors="ignore"):
                     if "dropbear" in line and re.search(r'(?<=[\s"\'])-[46](?=[\s"\',])', line):
+                        bad.append((fp, line.strip()))
+                    if re.search(r'key_[46]="-[46]"', line) or "$key_4" in line or "$key_6" in line:
                         bad.append((fp, line.strip()))
             except Exception:
                 pass
