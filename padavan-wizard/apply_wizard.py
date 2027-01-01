@@ -48,3 +48,27 @@ if "wizard_done" not in s:
 else:
     print("banner already present")
 print("wizard patch OK")
+
+# --- transparent theme check/fix (yuos-bit theme in lmq8267 source) ---
+# Reference: background image is bootstrap/img/bg/wood.jpg in firmware,
+# user override at /etc/storage/bg/wood.jpg bind-mounted over /www/bootstrap/img/bg.
+bgdir = os.path.join(www, "bootstrap/img/bg")
+print("theme bg dir exists:", os.path.isdir(bgdir),
+      os.listdir(bgdir) if os.path.isdir(bgdir) else "")
+patched = 0
+for root, _dirs, files in os.walk(www):
+    for fn in files:
+        if fn.endswith(".css"):
+            fp = os.path.join(root, fn)
+            try:
+                css = open(fp, encoding="utf-8", errors="ignore").read()
+            except Exception:
+                continue
+            if "wood.jpg" in css and "wizard-theme-fix" not in css:
+                css += ("\n/* wizard-theme-fix: gradient fallback under transparent panels */\n"
+                        "body{background:linear-gradient(135deg,#1a2a4a,#3a5a7a 55%,#7a4a6a) fixed,"
+                        "url(bootstrap/img/bg/wood.jpg) center/cover fixed !important;}\n")
+                open(fp, "w", encoding="utf-8").write(css)
+                patched += 1
+                print("theme css patched:", fp)
+print("theme css files patched:", patched)
