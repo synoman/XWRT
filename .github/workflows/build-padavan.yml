@@ -1,4 +1,4 @@
-# Padavan workflow v8 (v8: SSH motd extra - mode/SSID/KVR/WAN+LAN port rates/temp; v7: hwcheck optional - hardware check page+script in firmware, LAN-only test; v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v77)
+# Padavan workflow v9 (v9: LAN IP locked 192.168.2.1 explicit lan_ipaddr injection+verify, retained-nvram 192.168.3.1 note; v8: SSH motd extra - mode/SSID/KVR/WAN+LAN port rates/temp; v7: hwcheck optional - hardware check page+script in firmware, LAN-only test; v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v79)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -268,6 +268,7 @@ jobs:
           if ssid5: vals['wl_ssid']=ssid5; vals['wl_ssid2']=ssid5
           if key: vals['rt_wpa_psk']=key; vals['wl_wpa_psk']=key
           vals['rt_channel']=ch24; vals['wl_channel']=ch5
+          vals['lan_ipaddr']='192.168.2.1'  # LAN 默认地址显式锁定, 防上游 DEF_LAN_ADDR 变更; 刷后显示 192.168.3.1 是旧 nvram 保留(未双清)或 WAN/LAN 同网段避让, 非固件默认
           mode=os.environ.get('WIFI_MODE','compat')
           if mode not in ('compat','performance','off'): sys.exit('wifi_mode 非法: '+mode)
           if mode!='off':
@@ -284,6 +285,10 @@ jobs:
           print('wifi defaults injected:', {k:('***' if 'psk' in k else v) for k,v in vals.items()})
           PYEOF
           mkdir -p /opt/images
+          grep -E '"lan_ipaddr"' user/shared/defaults.c > /opt/images/lan-defaults.txt
+          grep -qF '"lan_ipaddr", "192.168.2.1"' user/shared/defaults.c || { echo "lan_ipaddr 注入校验失败"; exit 1; }
+          grep -H 'DEF_LAN_ADDR' user/shared/defaults.h >> /opt/images/lan-defaults.txt || true
+          cat /opt/images/lan-defaults.txt
           grep -E '"(rt_ssid|wl_ssid|rt_channel|wl_channel|rt_HT_BW|wl_HT_BW|rt_gmode|rt_auth_mode|wl_auth_mode|rt_wpa_mode|wl_wpa_mode|rt_crypto|wl_crypto|rt_wme|wl_wme|rt_HT_80211KV|wl_HT_80211KV|rt_HT_80211R|wl_HT_80211R)"' user/shared/defaults.c > /opt/images/wifi-defaults.txt
           cat /opt/images/wifi-defaults.txt
           if [ -n "$SSID24" ]; then grep -qF "\"rt_ssid\", \"$SSID24\"" user/shared/defaults.c || { echo "rt_ssid 注入校验失败"; exit 1; }; fi
@@ -350,6 +355,7 @@ jobs:
           - 登录用户名: ${DEFUSER:-admin}
           - 登录密码: ${DEFPASS:-admin} (默认密码, 登录后立即修改)
           - SSH: ${DEFUSER:-admin}@${LANIP:-192.168.2.1} (dropbear, 默认开启)
+          - 注意: 刷后若后台是 192.168.3.1, 是旧配置 nvram 保留(未双清)或 WAN 接入 192.168.2.x 网段时同网段避让, 不是固件默认; 双清(恢复出厂+清 storage)且 WAN 先不接 192.168.2.x 时应为 192.168.2.1。
           ## 无线默认 (恢复出厂后生效)
           - 2.4G SSID: ${SSID24:-源码默认} / 信道 ${CHANNEL24:-0} (0=自动, 建议 1/6/11 避开主路由)
           - 5G SSID: ${SSID5:-源码默认} / 信道 ${CHANNEL5:-0} (0=自动, 建议 36/44/149/157 避开主路由)
