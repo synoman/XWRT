@@ -35,13 +35,69 @@ if os.path.isfile(mk):
         print("scripts Makefile already mentions hw-check")
 else:
     print("WARNING: no user/scripts/Makefile")
-# homepage link
-idx = os.path.join(www, "index.asp")
-s = open(idx, encoding="utf-8", errors="ignore").read()
-if "Advanced_HwCheck_Content.asp" not in s:
-    link = ('<div style="text-align:center;padding:8px">'
-            '<a href="Advanced_HwCheck_Content.asp" style="color:#90caf9">硬件全面检测（无线/WAN/LAN/EEPROM/LED）</a></div>\n')
-    s = s.replace("</body>", link + "</body>", 1) if "</body>" in s else s + link
-    open(idx, "w", encoding="utf-8").write(s)
-    print("homepage hwcheck link added")
+# Tab in system-management tab row, right of Console (user decision
+# 2027-01-02). tabMenu is built by state.js show_menu() into #tabMenu
+# on every system-management page (system/services/operation-mode/
+# firmware-upgrade/setting-backup/console); the hwcheck page itself
+# calls show_menu(5,7,3) so the same tab row is generated there.
+# Append to state.js (loaded by every page): after load, if #tabMenu
+# holds the system-management tabs, clone the last tab (Console) so
+# markup/classes/font match the theme exactly, retitle it 硬件检测,
+# point it at the hwcheck page and append it at the far right. On the
+# hwcheck page move the active highlight onto it. Idempotent, retries
+# briefly because show_menu runs from body onload (initial()).
+state = os.path.join(www, "state.js")
+s = open(state, encoding="utf-8", errors="ignore").read()
+if "xwrt-hwcheck-tab" not in s:
+    s += r"""
+/* xwrt-hwcheck-tab: 硬件检测 tab right of Console in system mgmt */
+(function(){
+  function addTab(){
+    try{
+      var tm = document.getElementById('tabMenu');
+      if (!tm) return false;
+      var links = tm.getElementsByTagName('a');
+      if (!links.length) return false;
+      var isSys = false, i;
+      for (i = 0; i < links.length; i++) {
+        var h = links[i].getAttribute('href') || '';
+        if (h.indexOf('Advanced_System_Content') >= 0 ||
+            h.indexOf('Advanced_OperationMode_Content') >= 0 ||
+            h.indexOf('Advanced_HwCheck_Content') >= 0) isSys = true;
+        if (h.indexOf('Advanced_HwCheck_Content') >= 0) return true;
+      }
+      if (!isSys) return true;
+      var last = links[links.length - 1];
+      var node = last.parentNode && last.parentNode.tagName === 'LI'
+        ? last.parentNode : last;
+      var clone = node.cloneNode(true);
+      var a = clone.tagName === 'A' ? clone : clone.getElementsByTagName('a')[0];
+      if (!a) return true;
+      a.setAttribute('href', 'Advanced_HwCheck_Content.asp');
+      a.textContent = '硬件检测';
+      var onHw = location.pathname.indexOf('Advanced_HwCheck_Content') >= 0;
+      var items = tm.getElementsByTagName('li');
+      if (onHw) {
+        for (i = 0; i < items.length; i++)
+          items[i].className = items[i].className.replace(/\bactive\b/g, '').trim();
+        for (i = 0; i < links.length; i++)
+          links[i].className = links[i].className.replace(/\bactive\b/g, '').trim();
+      }
+      if (clone.tagName === 'LI')
+        clone.className = onHw ? (clone.className.replace(/\bactive\b/g,'').trim() + ' active').trim()
+                               : clone.className.replace(/\bactive\b/g, '').trim();
+      a.className = onHw ? (a.className.replace(/\bactive\b/g,'').trim() + ' active').trim()
+                         : a.className.replace(/\bactive\b/g, '').trim();
+      node.parentNode.appendChild(clone);
+      return true;
+    }catch(e){ return true; }
+  }
+  var tries = 0;
+  function tick(){ if (addTab() || ++tries > 30) return; setTimeout(tick, 100); }
+  if (document.readyState === 'complete') tick();
+  else window.addEventListener('load', tick);
+})();
+"""
+    open(state, "w", encoding="utf-8").write(s)
+    print("state.js hwcheck tab appended")
 print("hwcheck patch OK")
