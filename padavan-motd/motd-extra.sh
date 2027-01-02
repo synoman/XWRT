@@ -4,9 +4,9 @@
 #       温度 / 网关DNS / DHCP租约数 / storage剩余。无传感器/无数据时明说, 不编造。
 # 端口速率: 本机 httpd 的 status_lanlink.asp (idx0=WAN, idx1-4=LAN1-4,
 #   Padavan 交换机页同源数据); 取不到时退回 /sys/class/net eth* carrier/speed。
-[ -n "$MOTD_EXTRA_DONE" ] && return 0 2>/dev/null
+[ -n "$MOTD_EXTRA_DONE" ] && exit 0
 MOTD_EXTRA_DONE=1; export MOTD_EXTRA_DONE
-case "$-" in *i*) ;; *) [ "$1" = "force" ] || exit 0 ;; esac
+# NOTE: profile 以子进程执行本脚本, 子 shell 的 $- 不含 i, 不能用 $- 判断交互 (旧版因此静默退出)
 
 nv() { nvram get "$1" 2>/dev/null; }
 onoff() { [ "$1" = "1" ] && echo "开" || echo "关"; }
