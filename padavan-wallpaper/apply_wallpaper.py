@@ -71,4 +71,84 @@ if "wizard-wallpaper-bgdir" not in s:
     s = s.replace(anchor2, '\t# create wallpaper bg dir (wood.jpg symlink target)\n\t[ ! -d "$dir_bg" ] && mkdir -p -m 755 "$dir_bg"\n\n' + anchor2, 1)
     open(mtd, "w", encoding="utf-8").write(s)
     print("mtd_storage.sh patched (create /etc/storage/bg)")
+# 5) Native selector (v2, 2027-01-02): theme-pack never shows on the
+#    system page - bootstrap/js/jquery.js is only loaded by
+#    Advanced_WOL_Content.asp, its ready handler bails when
+#    /custom/f.js (symlink to /opt/share/www/custom) is absent, and
+#    restoreBackground() is gated on isAsusTheme() with the widget
+#    mounting only where #tbl_wps_actions exists (Advanced_Tweaks).
+#    So: apply choice from state.js (loaded by every page) and put a
+#    native row in Advanced_System_Content.asp "other settings".
+#    Choice lives in browser localStorage (same as theme-pack design).
+state = os.path.join(www, "state.js")
+s = open(state, encoding="utf-8", errors="ignore").read()
+if "xwrt-wallpaper" not in s:
+    s += """
+/* xwrt-wallpaper: apply saved background on every page */
+(function(){
+  function applyBg(){
+    try{
+      var bg = localStorage.getItem('xwrt_bg') || 'default';
+      var url = localStorage.getItem('xwrt_bg_url') || '';
+      document.body.className = document.body.className.replace(/\\b(default|gradient|dark|custom)\\b/g,'').trim();
+      document.body.classList.add(bg);
+      var st = document.getElementById('xwrtCustomBg');
+      if (bg === 'custom' && url) {
+        if (!st) { st = document.createElement('style'); st.id = 'xwrtCustomBg'; document.head.appendChild(st); }
+        st.textContent = 'body.custom{background:url("' + url.replace(/"/g,'') + '") no-repeat scroll center top transparent;background-size:cover}';
+      } else if (st) { st.textContent = ''; }
+    }catch(e){}
+  }
+  window.xwrtApplyBg = applyBg;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyBg);
+  else applyBg();
+})();
+"""
+    open(state, "w", encoding="utf-8").write(s)
+    print("state.js wallpaper apply appended")
+
+# 6) native row in system page, after the help row / before apply table
+sysasp = os.path.join(www, "Advanced_System_Content.asp")
+s = open(sysasp, encoding="utf-8", errors="ignore").read()
+if "xwrt_bg_select" not in s:
+    anchor = '                                    </table>\n\n                                    <table class="table">'
+    assert s.count(anchor) == 1, "system asp apply-table anchor not unique"
+    rows = """                                        <tr id="xwrt_bg_tr">
+                                            <th>背景壁纸</th>
+                                            <td>
+                                                <select id="xwrt_bg_select" class="input" onchange="xwrtBgChanged(this)">
+                                                    <option value="default">默认（自备图 wood.jpg）</option>
+                                                    <option value="gradient">渐变</option>
+                                                    <option value="dark">纯黑</option>
+                                                    <option value="custom">自定义 URL</option>
+                                                </select>
+                                                <div style="margin-top:4px;color:#9db4c8">自备图命名 wood.jpg 放 /etc/storage/bg/（建议 3840x2160 JPG、1MB 以内），配置管理保存到闪存；选择保存在本浏览器。</div>
+                                            </td>
+                                        </tr>
+                                        <tr id="xwrt_bg_url_tr" style="display:none">
+                                            <th>背景 URL</th>
+                                            <td><input type="text" id="xwrt_bg_url" class="input" style="width:320px" placeholder="输入背景图片 URL" onchange="xwrtBgUrlChanged(this)"></td>
+                                        </tr>
+                                        <script>
+                                        function xwrtBgSync(){
+                                            var bg = localStorage.getItem('xwrt_bg') || 'default';
+                                            document.getElementById('xwrt_bg_select').value = bg;
+                                            document.getElementById('xwrt_bg_url').value = localStorage.getItem('xwrt_bg_url') || '';
+                                            document.getElementById('xwrt_bg_url_tr').style.display = (bg === 'custom') ? '' : 'none';
+                                        }
+                                        function xwrtBgChanged(sel){
+                                            localStorage.setItem('xwrt_bg', sel.value);
+                                            document.getElementById('xwrt_bg_url_tr').style.display = (sel.value === 'custom') ? '' : 'none';
+                                            if (window.xwrtApplyBg) xwrtApplyBg();
+                                        }
+                                        function xwrtBgUrlChanged(inp){
+                                            localStorage.setItem('xwrt_bg_url', inp.value);
+                                            if (window.xwrtApplyBg) xwrtApplyBg();
+                                        }
+                                        xwrtBgSync();
+                                        </script>
+"""
+    s = s.replace(anchor, rows + anchor, 1)
+    open(sysasp, "w", encoding="utf-8").write(s)
+    print("Advanced_System_Content.asp wallpaper row inserted")
 print("wallpaper patch OK")
