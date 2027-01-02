@@ -1,6 +1,6 @@
 #!/bin/sh
 # =====================================================================
-#  XTools 硬件全面检测 hw-check v2027.01.02.1 (BusyBox ash 兼容, 只读)
+#  XTools 硬件全面检测 hw-check v2027.01.02.2 (BusyBox ash 兼容, 只读)
 #  适用: Padavan / OpenWrt / ImmortalWrt / LEDE / 原厂固件 (MT7621 K2P 等)
 #  场景: 测试阶段仅 LAN 口连电脑, WAN/无线未连接也能测。
 #        未插线/未连客户端只报 [未连接], 不判故障; 判的是芯片/驱动/
@@ -10,7 +10,7 @@
 #        sh hw-check.sh eth|wifi|sys|led   单项检测
 #  原则: 默认全部只读, 不改配置/不重启/不刷写; LED 点亮测试单独确认。
 # =====================================================================
-HW_VER="v2027.01.02.1"
+HW_VER="v2027.01.02.2"
 HW_OK=0; HW_WARN=0; HW_BAD=0; HW_NA=0
 HW_REPORT=/tmp/hw-check-report.txt
 have() { command -v "$1" >/dev/null 2>&1; }
@@ -90,7 +90,10 @@ hw_eth() {
     FOUND=0; LINKED=0
     for d in /sys/class/net/*; do
         [ -d "$d" ] || continue; IF=${d##*/}
-        case "$IF" in lo|br-*|bond*|tun*|tap*|ppp*|wg*|docker*|veth*|sit*|ip6tnl*|ra*|rai*|apcli*|wlan*|phy*) continue;; esac
+        # 只查真实物理口 (eth/lan/wan/enp 等); 虚拟/桥/隧道/无线内部接口
+        # (mld/soc/ifb/ip_vti/oam/pon/idm/nbif/sw/wifi/br0 等) 不查, 其 MAC 全零/未连接属正常
+        case "$IF" in *.*) continue;; esac
+        case "$IF" in eth[0-9]*|lan|lan[0-9]*|wan|wan[0-9]*|en[ops][0-9]*|enx[0-9a-f]*|ge[0-9]*|xe[0-9]*|gmac[0-9]*|sfp[0-9]*) : ;; *) continue;; esac
         FOUND=$((FOUND+1))
         MAC=$(rd "$d/address"); CAR=$(rd "$d/carrier"); SPD=$(rd "$d/speed"); DUP=$(rd "$d/duplex")
         RXE=$(rd "$d/statistics/rx_errors"); TXE=$(rd "$d/statistics/tx_errors")
@@ -112,7 +115,7 @@ hw_eth() {
         fi
         case "$MAC" in ""|00:00:00:00:00:00) bad "$IF MAC 为空/全零, EEPROM 可能损坏";; esac
     done
-    [ "$FOUND" = 0 ] && bad "没找到任何有线接口, 驱动/硬件异常" || info "有线接口共 $FOUND 个, 已连接 $LINKED 个"
+    [ "$FOUND" = 0 ] && warn "未识别到常见命名的物理口 (eth/lan/wan/enp 等), 可能命名特殊, 人工核对 /sys/class/net" || info "有线接口共 $FOUND 个, 已连接 $LINKED 个"
     [ "$LINKED" = 0 ] && warn "没有已连接的有线口 (若 LAN 已连电脑, 查网线和电脑网卡)"
     # 交换机端口级状态 (有工具才查)
     if have swconfig; then
@@ -150,8 +153,13 @@ hw_wifi() {
     else bad "无无线接口也无 phy, 无线芯片/驱动异常 (先确认后台无线已开启)"; fi
     for IF in $WIF; do
         MAC=$(rd "/sys/class/net/$IF/address"); CAR=$(rd "/sys/class/net/$IF/carrier")
-        info "$IF MAC ${MAC:-?} carrier=${CAR:-?} 状态 $(rd /sys/class/net/$IF/operstate)"
-        case "$MAC" in ""|00:00:00:00:00:00) bad "$IF MAC 全零, EEPROM/校准数据可能损坏";; esac
+        OP=$(rd "/sys/class/net/$IF/operstate"); FL=$(rd "/sys/class/net/$IF/flags")
+        case "$FL" in 0x[0-9a-fA-F]*) : ;; *) FL=0 ;; esac
+        info "$IF MAC ${MAC:-?} carrier=${CAR:-?} 状态 ${OP:-?}"
+        # 未启用接口 (访客 ra1/rax1、down 的 wlan 等) MAC 全零属正常, 只查已启用 (up) 的
+        if [ "$OP" = "up" ] || [ $((FL & 1)) -ne 0 ]; then
+            case "$MAC" in ""|00:00:00:00:00:00) bad "$IF MAC 全零, EEPROM/校准数据可能损坏";; esac
+        fi
         if have iwconfig; then iwconfig "$IF" 2>/dev/null | grep -E 'ESSID|Mode|Frequency|Access Point|Tx-Power|Bit Rate' | sed 's/^/           /'; fi
         if have iw; then iw dev "$IF" info 2>/dev/null | grep -E 'ssid|channel|type|txpower' | sed 's/^/           /'; fi
     done
