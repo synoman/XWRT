@@ -39,9 +39,16 @@ s = open(main, encoding="utf-8", errors="ignore").read()
 if "wizard-wallpaper" not in s:
     s += """
 /* wizard-wallpaper: wallpaper choices only (no multi-theme) */
-body.default{background:url("../img/bg/wood.jpg") no-repeat scroll center top transparent;background-size:cover}
-body.gradient{background:linear-gradient(135deg,#1a2a4a,#3a5a7a 55%,#7a4a6a) fixed;background-size:cover}
-body.dark{background:#282828}
+body.default:not(.body_iframe){background:url("../img/bg/wood.jpg") no-repeat fixed center center #282828;background-size:cover}
+body.gradient:not(.body_iframe){background:linear-gradient(135deg,#1a2a4a,#3a5a7a 55%,#7a4a6a) fixed;background-size:cover}
+body.dark:not(.body_iframe){background:#282828}
+/* xwrt-wallpaper-panel-fix: iframe sub-pages (device-map/aidisk) keep
+   their own body_iframe dark gradient; never paint wallpaper inside
+   the frame (it split the device panel: image top, dark bottom).
+   Panels get a slightly deeper tint so bright wallpapers do not
+   wash out tables/buttons on any page. */
+.box.well,.well.sidebar-nav{background-color:rgba(13,20,28,.55)}
+body.body_iframe{background-color:transparent}
 """
     open(main, "w", encoding="utf-8").write(s)
     print("main.css wallpaper classes appended")
@@ -88,6 +95,8 @@ if "xwrt-wallpaper" not in s:
 (function(){
   function applyBg(){
     try{
+      if (window.self !== window.top) return;
+      if (document.body && /(^|\s)body_iframe(\s|$)/.test(document.body.className)) return;
       var bg = localStorage.getItem('xwrt_bg') || 'default';
       var url = localStorage.getItem('xwrt_bg_url') || '';
       document.body.className = document.body.className.replace(/\\b(default|gradient|dark|custom)\\b/g,'').trim();
@@ -95,7 +104,7 @@ if "xwrt-wallpaper" not in s:
       var st = document.getElementById('xwrtCustomBg');
       if (bg === 'custom' && url) {
         if (!st) { st = document.createElement('style'); st.id = 'xwrtCustomBg'; document.head.appendChild(st); }
-        st.textContent = 'body.custom{background:url("' + url.replace(/"/g,'') + '") no-repeat scroll center top transparent;background-size:cover}';
+        st.textContent = 'body.custom:not(.body_iframe){background:url("' + url.replace(/"/g,'') + '") no-repeat scroll center top transparent;background-size:cover}';
       } else if (st) { st.textContent = ''; }
     }catch(e){}
   }
