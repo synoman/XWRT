@@ -22,10 +22,16 @@ if "motd-extra" not in s:
 
 prof = os.path.join(scripts, "profile")
 s = open(prof, encoding="utf-8", errors="ignore").read()
-if "motd-extra" not in s:
+if "motd-extra.sh force" in s:
+    print("profile hook already present (force)")
+elif "motd-extra" in s:
+    s = s.replace("/etc_ro/motd-extra.sh\n", "/etc_ro/motd-extra.sh force\n", 1)
+    open(prof, "w", encoding="utf-8").write(s)
+    print("profile hook upgraded to force")
+else:
     anchor = "    /etc_ro/sysinfo.sh\n"
     assert anchor in s, "sysinfo call not found in profile"
-    s = s.replace(anchor, anchor + "    [ -x /etc_ro/motd-extra.sh ] && /etc_ro/motd-extra.sh\n", 1)
+    s = s.replace(anchor, anchor + "    [ -x /etc_ro/motd-extra.sh ] && /etc_ro/motd-extra.sh force\n", 1)
     open(prof, "w", encoding="utf-8").write(s)
     print("profile hooked after sysinfo.sh")
 print("motd patch OK")
