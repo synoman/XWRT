@@ -39,7 +39,7 @@ s = open(main, encoding="utf-8", errors="ignore").read()
 if "wizard-wallpaper" not in s:
     s += """
 /* wizard-wallpaper: wallpaper choices only (no multi-theme) */
-body.default:not(.body_iframe){background:url("../img/bg/wood.jpg") no-repeat fixed center center #282828;background-size:cover}
+body.default:not(.body_iframe){background:url("../img/bg/wood.jpg") no-repeat fixed center center,url("../img/bg/wood-builtin.jpg") no-repeat fixed center center #282828;background-size:cover,cover}
 body.gradient:not(.body_iframe){background:linear-gradient(135deg,#1a2a4a,#3a5a7a 55%,#7a4a6a) fixed;background-size:cover}
 body.dark:not(.body_iframe){background:#282828}
 /* xwrt-wallpaper-panel-fix: iframe sub-pages (device-map/aidisk) keep
@@ -126,12 +126,12 @@ if "xwrt_bg_select" not in s:
                                             <th>背景壁纸</th>
                                             <td>
                                                 <select id="xwrt_bg_select" class="input" onchange="xwrtBgChanged(this)">
-                                                    <option value="default">默认（自备图 wood.jpg）</option>
+                                                    <option value="default">默认（内置壁纸，自备图优先）</option>
                                                     <option value="gradient">渐变</option>
                                                     <option value="dark">纯黑</option>
                                                     <option value="custom">自定义 URL</option>
                                                 </select>
-                                                <div style="margin-top:4px;color:#9db4c8">自备图命名 wood.jpg 放 /etc/storage/bg/（建议 3840x2160 JPG、1MB 以内），配置管理保存到闪存；选择保存在本浏览器。</div>
+                                                <div style="margin-top:4px;color:#9db4c8">内置壁纸已带入固件；自备图命名 wood.jpg 放 /etc/storage/bg/ 可覆盖内置图，（建议 3840x2160 JPG、1MB 以内），配置管理保存到闪存；选择保存在本浏览器。</div>
                                             </td>
                                         </tr>
                                         <tr id="xwrt_bg_url_tr" style="display:none">
@@ -160,4 +160,15 @@ if "xwrt_bg_select" not in s:
     s = s.replace(anchor, rows + anchor, 1)
     open(sysasp, "w", encoding="utf-8").write(s)
     print("Advanced_System_Content.asp wallpaper row inserted")
+# 7) built-in wallpaper (user gradient, 2560x1600 ~325KB): shipped in
+#    firmware as wood-builtin.jpg; CSS layers storage wood.jpg on top,
+#    so a user image in /etc/storage/bg/ still wins, missing file
+#    (404 layer) falls through to the built-in.
+import shutil
+src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wood-builtin.jpg")
+assert os.path.isfile(src), src
+dst = os.path.join(www, "bootstrap/img/bg/wood-builtin.jpg")
+os.makedirs(os.path.dirname(dst), exist_ok=True)
+shutil.copyfile(src, dst)
+print("wood-builtin.jpg installed", os.path.getsize(dst))
 print("wallpaper patch OK")
