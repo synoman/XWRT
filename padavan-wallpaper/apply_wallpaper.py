@@ -45,9 +45,10 @@ body.dark:not(.body_iframe){background:#282828}
 /* xwrt-wallpaper-panel-fix: iframe sub-pages (device-map/aidisk) keep
    their own body_iframe dark gradient; never paint wallpaper inside
    the frame (it split the device panel: image top, dark bottom).
-   Panels get a slightly deeper tint so bright wallpapers do not
-   wash out tables/buttons on any page. */
-.box.well,.well.sidebar-nav{background-color:rgba(13,20,28,.55)}
+   Panels: NO extra tint. Upstream .well already uses bg.png
+   (black alpha 122/255 = 48%); adding background-color under it
+   stacked to ~77% black = solid panels on hardware (v13 bug).
+   Restore original transparent theme exactly. */
 body.body_iframe{background-color:transparent}
 """
     open(main, "w", encoding="utf-8").write(s)
