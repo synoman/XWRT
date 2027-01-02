@@ -1,4 +1,4 @@
-# Padavan workflow v14 (v14: hwcheck tab right of Console in system-management tab row via state.js clone, active on hwcheck page, homepage footer link removed; v13: wallpaper iframe skip + panel deepen + fixed cover, hwcheck page embedded in backend frame; v12: wallpaper native row in Advanced_System other-settings + state.js apply (theme-pack widget never loads on system page), localStorage choice; v11: wizard embedded in native backend frame 13px, motd force-hook fix, lan_ip input, wallpaper selector restored - bg_list at common-theme/options + main.css body classes + storage bg symlink verified; v10: dropbear 2026.94 SSH fix - strip wl500g-era -4/-6 startup args (Invalid option -4), wizard UI unified with transparent theme; v9: LAN IP locked 192.168.2.1 explicit lan_ipaddr injection+verify, retained-nvram 192.168.3.1 note; v8: SSH motd extra - mode/SSID/KVR/WAN+LAN port rates/temp; v7: hwcheck optional - hardware check page+script in firmware, LAN-only test; v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v86)
+# Padavan workflow v15 (v15: built-in wallpaper wood-builtin.jpg layered under storage wood.jpg; v14: hwcheck tab right of Console in system-management tab row via state.js clone, active on hwcheck page, homepage footer link removed; v13: wallpaper iframe skip + panel deepen + fixed cover, hwcheck page embedded in backend frame; v12: wallpaper native row in Advanced_System other-settings + state.js apply (theme-pack widget never loads on system page), localStorage choice; v11: wizard embedded in native backend frame 13px, motd force-hook fix, lan_ip input, wallpaper selector restored - bg_list at common-theme/options + main.css body classes + storage bg symlink verified; v10: dropbear 2026.94 SSH fix - strip wl500g-era -4/-6 startup args (Invalid option -4), wizard UI unified with transparent theme; v9: LAN IP locked 192.168.2.1 explicit lan_ipaddr injection+verify, retained-nvram 192.168.3.1 note; v8: SSH motd extra - mode/SSID/KVR/WAN+LAN port rates/temp; v7: hwcheck optional - hardware check page+script in firmware, LAN-only test; v6: wifi_mode compat/performance/off, compat 2.4G KV on R off fixed channels; v5: SSID/key/channel/wifi_opt inputs injected into defaults.c nvram defaults, 2.4G compat + 5G optimal preset, wifi-defaults.txt artifact proof; v4: mode wizard full - router/AP/relay scan + first-boot banner wizard_done; v3: release notes with LAN IP/login/flash layout from source defaults.h, unverified on hardware; v2: prefetch nano/ttyd/iperf3/lrzsz/htop tarballs, nano-editor SSL failed build #1) - XWRT/Padavan 合并编译站 (page v87)
 # Source: lmq8267/padavan-KVR (3.4 kernel + 5.0.4.0 closed-source driver, KVR, transparent theme built in)
 # Method follows upstream K2P.yml: cp template .config, delete old keys then echo page keys,
 # clear_tree, build_firmware_modify <template> 0 (the 0 keeps the injected .config).
@@ -177,6 +177,8 @@ jobs:
           grep -q xwrt_bg /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/state.js
           grep -q 'body_iframe' /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/bootstrap/css/main.css
           grep -q 'rgba(13,20,28' /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/bootstrap/css/main.css
+          test -s /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/bootstrap/img/bg/wood-builtin.jpg
+          grep -q wood-builtin /opt/rt-n56u/trunk/user/www/n56u_ribbon_fixed/bootstrap/css/main.css
       - name: 注入硬件全面检测 (可选)
         if: inputs.hwcheck
         run: |
@@ -396,7 +398,7 @@ jobs:
           ## 工作模式向导
           - 系统管理-工作模式: 路由/AP/中继三模式向导 (中继可扫描上级WiFi), 页面已嵌回后台框架与系统页同字体字号; 恢复出厂后首页有首次设置横幅。
           ## 壁纸选择 (仅壁纸, 非多主题)
-          - 系统管理-系统-其它设置「背景壁纸」下拉: 默认自备图/渐变/纯黑/自定义 URL, 选择存浏览器 localStorage, 换浏览器需重选。自备图命名 wood.jpg 放 /etc/storage/bg/ (建议 3840x2160 JPG 不超过 1MB, K2P storage 约 5MB), 配置管理保存到闪存后刷新浏览器缓存; 固件内 wood.jpg 为指向该路径的软链, 无需挂载。
+          - 系统管理-系统-其它设置「背景壁纸」下拉: 默认内置壁纸(自备图优先)/渐变/纯黑/自定义 URL, 选择存浏览器 localStorage, 换浏览器需重选。自备图命名 wood.jpg 放 /etc/storage/bg/ (建议 3840x2160 JPG 不超过 1MB, K2P storage 约 5MB), 配置管理保存到闪存后刷新浏览器缓存; 固件内 wood.jpg 为指向该路径的软链, 无需挂载。
           ## 刷入布局
           - 仅限对应 MTK 硬件 (K2P 须 A1/A2 版, B 版博通不可刷), 刷前备份 EEPROM/原厂固件。
           - Breed 布局: Breed 后台选 .trx 刷入, 布局选 Breed/公版 (勿选原厂布局), 刷后双清 (恢复出厂+清 storage)。
